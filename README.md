@@ -6,6 +6,8 @@ A 3D prototype of an idea archive for **illustrators, visual artists and writers
 - **Strings show what's connected.** Ideas that share a tag are tied together by a coloured string, oldest to newest. The cloud is loosely arranged so these strings stay readable, but it is deliberately not sorted into neat groups. You can explore it without searching.
 - **Search to reform.** Search (or click) a tag or a place. The cloud reforms: everything with that tag, or captured at that place, gathers in the centre on a single string, spiralling from oldest (bottom) to newest (top). The camera zooms in on it. Everything else stays right around it, dimmed, so you still see the rest of the cloud.
 
+The background is the **Galaxy** starfield from [React Bits](https://reactbits.dev), ported to plain JavaScript (`src/galaxy.js`). The stars jump to warp whenever the cloud reforms. Its settings, and a one-line switch between the dark starfield and a light "ink on paper" version, are in `src/theme.js`.
+
 The data is sample content for one bilingual illustrator and writer in Toronto (`src/data.js`).
 
 ## Run it
@@ -41,7 +43,7 @@ Tag edits are saved in the browser (localStorage). **Reset demo tags** puts the 
 
 ```
 index.html        page shell + import map (three.js version is pinned here)
-style.css         UI around the canvas (search, lists, panel, tooltip)
+style.css         UI around the canvas (search, lists, panel, tooltip), dark and light colours
 src/main.js       entry: loads data + tags, lays out the cloud, wires search, scene and UI together
 src/data.js       sample ideas, tags and places  ← edit this first
 src/store.js      the user's tags: add / remove, which ideas carry them, saved to localStorage
@@ -50,6 +52,8 @@ src/scene.js      three.js scene: cards, strings, rotation, zoom, picking, refor
 src/textures.js   placeholder thumbnails + text labels drawn on canvas
 src/ui.js         search box, tag/place lists, tooltip, idea panel with the tag editor
 src/random.js     seeded random so the cloud looks the same on every load
+src/galaxy.js     Galaxy starfield background (React Bits port, no React needed) + src/galaxy.css
+src/theme.js      dark / light switch, scene colours and Galaxy settings
 ```
 
 `window.pointcloud` exposes `{ scene, store, search(kind, key) }` in the browser console for debugging, e.g. `pointcloud.search('tag', 'grandma')`.

@@ -5,6 +5,11 @@ import { createStore } from './store.js';
 import { cloudLayout } from './layout.js';
 import { PointcloudScene } from './scene.js';
 import { createUI } from './ui.js';
+import { createGalaxy } from './galaxy.js';
+import { THEME, COLORS, GALAXY_OPTIONS } from './theme.js';
+
+document.documentElement.dataset.theme = THEME;
+const galaxy = createGalaxy(document.getElementById('galaxy'), GALAXY_OPTIONS);
 
 // Labels are drawn onto canvases, so wait (briefly) for the web font first.
 await Promise.race([
@@ -12,7 +17,7 @@ await Promise.race([
   new Promise((resolve) => setTimeout(resolve, 1500)),
 ]).catch(() => {});
 
-const PLACE_COLOR = '#16171b';
+const PLACE_COLOR = COLORS.place;
 const store = createStore({ tags: TAGS, insights: INSIGHTS, palette: TAG_PALETTE });
 const indexOf = new Map(INSIGHTS.map((d, k) => [d.id, k]));
 const basePos = cloudLayout(INSIGHTS);
@@ -42,8 +47,10 @@ let search = null;
 function applySearch(query, { keepCamera = false } = {}) {
   const result = resolve(query);
   const found = result && result.members.length ? result : null;
+  const changed = (found ? `${found.kind}:${found.key}` : '') !== (search ? `${search.kind}:${search.key}` : '');
   search = found ? { kind: found.kind, key: found.key } : null;
   scene.setQuery(found, { keepCamera: keepCamera && !!found });
+  if (changed) galaxy.warp(); // the starfield jumps forward while the cloud reforms
   ui.setSearch(found);
 }
 
@@ -77,4 +84,4 @@ store.subscribe(() => {
 });
 
 // Handy for poking at things from the browser console.
-window.pointcloud = { scene, store, search: (kind, key) => applySearch({ kind, key }) };
+window.pointcloud = { scene, store, galaxy, search: (kind, key) => applySearch({ kind, key }) };

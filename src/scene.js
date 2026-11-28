@@ -6,9 +6,11 @@
 import * as THREE from 'three';
 import { drawThumb, drawLabel, mediaColor } from './textures.js';
 import { focusLayout } from './layout.js';
+import { COLORS } from './theme.js';
 
-const BG = '#f4f4f1';
-const INK = '#16171b';
+const BG = COLORS.bg; // fog and dimmed strings fade towards this (matches the page background)
+const INK = COLORS.ink;
+const DARK_TEXT = '#16171b'; // text on light-coloured labels
 const CARD = 4.6; // card size for an idea with no tags
 const TAG_GROWTH = 0.9; // each tag (up to 3) makes a card a bit bigger
 const SUB = 12; // curve points per step along a string
@@ -24,7 +26,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 function textColorOn(hex) {
   const n = parseInt(hex.slice(1), 16);
   const luminance = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  return luminance > 150 ? INK : '#ffffff';
+  return luminance > 150 ? DARK_TEXT : '#ffffff';
 }
 
 // Labels keep the same on-screen size at any distance (sizeAttenuation off).
@@ -107,12 +109,13 @@ export class PointcloudScene {
   // ---------- setup ----------
 
   initRenderer() {
-    const renderer = (this.renderer = new THREE.WebGLRenderer({ antialias: true }));
+    // Transparent, so the Galaxy starfield (or whatever is behind #stage) shows through.
+    const renderer = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }));
+    renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.container.appendChild(renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(BG);
     this.scene.fog = new THREE.Fog(BG, 140, 460);
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.5, 2000);
     this.group = new THREE.Group(); // everything that rotates
@@ -183,7 +186,7 @@ export class PointcloudScene {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
     const material = new THREE.PointsMaterial({
-      color: '#8d93a1', size: 0.9, map: new THREE.CanvasTexture(dot), alphaTest: 0.5, transparent: true, opacity: 0.45, depthWrite: false,
+      color: COLORS.dust, size: 0.9, map: new THREE.CanvasTexture(dot), alphaTest: 0.5, transparent: true, opacity: COLORS.dustOpacity, depthWrite: false,
     });
     this.group.add(new THREE.Points(geometry, material));
   }
