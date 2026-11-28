@@ -1,0 +1,78 @@
+:root {
+  --bg: #f4f4f1;
+  --ink: #16171b;
+  --muted: #5b5f6b;
+  --line: #dcdcd6;
+  --card: rgba(255, 255, 255, 0.92);
+  font: 15px/1.45 "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(20, 22, 30, 0.06);
+  backdrop-filter: blur(6px);
+}
+
+/* Top bar */
+.bar { position: fixed; top: 16px; left: 16px; right: 16px; display: flex; align-items: center; gap: 16px; pointer-events: none; }
+.bar > * { pointer-events: auto; }
+.brand { font-weight: 600; font-size: 20px; letter-spacing: -0.01em; }
+.modes { display: flex; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; }
+.modes button { border: 0; background: none; padding: 7px 14px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+.modes button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+/* Legend */
+.legend { position: fixed; left: 16px; bottom: 16px; width: 260px; padding: 14px 16px; }
+.legend h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.legend ul { list-style: none; margin: 0; padding: 0; }
+.key { display: flex; align-items: center; gap: 9px; width: 100%; padding: 5px 2px; border: 0; background: none; text-align: left; cursor: pointer; }
+.key[aria-pressed="false"] { opacity: 0.35; }
+.dot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--c); }
+.note { margin: 10px 0 0; font-size: 12px; color: var(--muted); line-height: 1.8; }
+.sw { display: inline-block; width: 16px; height: 2px; margin: 0 5px 0 8px; vertical-align: middle; }
+.sw:first-child { margin-left: 0; }
+.sw-cluster { background: linear-gradient(90deg, #2f6fed, #e0457b, #f08a24); }
+.sw-linked { background: var(--ink); }
+.sw-suggested { background: #a9adb8; }
+
+/* Detail panel */
+.panel { position: fixed; top: 72px; right: 16px; bottom: 16px; width: 340px; padding: 18px; overflow: auto; }
+.panel[hidden] { display: none; }
+.close { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; background: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+.thumb canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 10px; }
+.kind { display: flex; align-items: center; gap: 8px; margin: 14px 0 4px; font-size: 13px; color: var(--muted); }
+.panel h2 { margin: 0 0 8px; padding-right: 36px; font-size: 22px; line-height: 1.2; font-weight: 600; }
+.panel h3 { margin: 18px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.panel p { margin: 0 0 10px; }
+.muted { color: var(--muted); }
+.meta { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 12px 0 0; font-size: 14px; }
+.meta dt { color: var(--muted); }
+.meta dd { margin: 0; }
+.links { list-style: none; margin: 0; padding: 0; }
+.link { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 6px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; }
+.link:hover { background: rgba(22, 23, 27, 0.05); }
+.link-title { flex: 1; }
+.tag { flex: none; font-size: 12px; color: var(--muted); }
+
+/* Hover tooltip */
+.tip { position: fixed; left: 0; top: 0; max-width: 260px; padding: 7px 10px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 13px; pointer-events: none; z-index: 5; }
+.tip small { display: block; opacity: 0.7; font-size: 12px; }
+
+.hint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; font-size: 12px; color: var(--muted); white-space: nowrap; pointer-events: none; }
+
+@media (max-width: 1100px) { .hint { display: none; } }
+@media (max-width: 700px) {
+  .legend { right: 16px; width: auto; }
+  .panel { top: auto; left: 16px; width: auto; max-height: 62vh; z-index: 4; }
+}

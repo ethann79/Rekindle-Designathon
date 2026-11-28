@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harmony · insight map</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <!-- No build step: three.js comes from a CDN, pinned to one version. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <div id="stage" aria-label="3D map of captured insights"></div>
+
+  <header class="bar">
+    <span class="brand">Harmony</span>
+    <div class="modes" role="group" aria-label="Layout">
+      <button type="button" data-mode="ideas" aria-pressed="true">Ideas</button>
+      <button type="button" data-mode="places" aria-pressed="false">Places × time</button>
+    </div>
+  </header>
+
+  <aside class="legend card">
+    <h2>Big ideas</h2>
+    <ul id="legend-list"></ul>
+    <p class="note">
+      <span class="sw sw-cluster"></span>belongs to
+      <span class="sw sw-linked"></span>you linked
+      <span class="sw sw-suggested"></span>suggested
+    </p>
+  </aside>
+
+  <aside id="panel" class="panel card" hidden>
+    <button type="button" class="close" aria-label="Close">×</button>
+    <div id="panel-body"></div>
+  </aside>
+
+  <div id="tip" class="tip" hidden></div>
+  <p class="hint">Drag to orbit · Right-drag to pan · Scroll to zoom · WASD / QE to fly · Click a card</p>
+</body>
+</html>
