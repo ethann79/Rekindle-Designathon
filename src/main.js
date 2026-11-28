@@ -1,5 +1,5 @@
 import { createStore, today } from './store.js';
-import { placement, seed, slotOf } from './collection.js';
+import { placement, seed, slotOf, worldPosition } from './collection.js';
 import { hasPhoto, preview } from './artwork.js';
 import { AnimusScene } from './scene.js';
 
@@ -75,11 +75,26 @@ function saveReader() {
     tags: tagInput.value.split(','),
   });
   const idea = store.idea(readerId);
+  if (idea.place !== $('#detail-image').dataset.place) showPhoto(idea); // the place was changed
   $('#reader-heading').textContent = $('#idea-title').value = idea.title;
   $('#idea-caption').value = idea.caption;
   $('#idea-body').value = idea.body;
   $('#idea-location').value = placeName(idea);
   $('#reader-nav').hidden = !relatedThread(idea);
+}
+
+// The idea's own photo, or else the photo of the place it came from, labelled with that place.
+function showPhoto(idea) {
+  const place = store.place(idea.place);
+  const placePhoto = hasPhoto(idea) ? null : place?.photo;
+  $('#detail-image').hidden = !hasPhoto(idea) && !placePhoto;
+  preview($('#detail-image'), idea, placePhoto);
+  $('#detail-image').dataset.place = idea.place;
+  if (!placePhoto) return;
+  const label = document.createElement('span');
+  label.className = 'place-label';
+  label.append(icon('place'), place.name);
+  $('#detail-image').append(label);
 }
 
 function showIdea(idea) {
@@ -104,8 +119,7 @@ function showIdea(idea) {
   $('#tag-tools').hidden = false;
   renderTags(idea.id);
   $('#reader-nav').hidden = !relatedThread(idea);
-  $('#detail-image').hidden = !hasPhoto(idea);
-  preview($('#detail-image'), idea);
+  showPhoto(idea);
   reader.hidden = false;
   reader.scrollTop = 0;
   $('#reader-heading').focus({ preventScroll: true });
@@ -160,16 +174,13 @@ const scene = new AnimusScene($('#stage'), {
   onEscape: () => applyFilter(null),
 });
 $('#close-reader').onclick = () => scene.clearSelection();
-const worldUnit = 2 * 125 * Math.tan(25 * Math.PI / 180) / 900;
 
 function sync() {
   const ideas = store.ideas();
   const indices = new Map(ideas.map((idea, i) => [idea.id, i]));
   const positions = ideas.map(idea => {
     const pose = placement[slotOf(idea)];
-    if (!pose) return store.positionOf(idea.id);
-    const [x, y, w, h, z] = pose;
-    return [(x + w / 2 - 720) * worldUnit, (450 - y - h / 2) * worldUnit, z * 125 / 1800];
+    return pose ? worldPosition(pose) : store.positionOf(idea.id);
   });
   scene.setIdeas(ideas, positions);
   scene.setStrings(store.strings().map(tag => ({ ...tag, members: tag.ids.map(id => indices.get(id)) })));
@@ -214,12 +225,13 @@ function applyFilter(filter, { keepCamera = false } = {}) {
   if (spotlight.open) spotlight.close();
 }
 
-function resultRow(title, subtitle, idea, action) {
+function resultRow(title, subtitle, idea, action, placePhoto = null) {
   const button = document.createElement('button');
   button.className = 'row';
   const thumb = document.createElement('span');
   thumb.className = 'thumb';
-  if (idea) preview(thumb, idea);
+  if (placePhoto) preview(thumb, {}, placePhoto);
+  else if (idea) preview(thumb, idea);
   const copy = document.createElement('span'), small = document.createElement('small');
   copy.textContent = title;
   small.textContent = subtitle;
@@ -240,7 +252,7 @@ function renderSearch() {
     $('#result-label').textContent = 'Places';
     for (const place of store.places().filter(p => p.count)) {
       const idea = store.ideas().find(i => i.place === place.id);
-      results.append(resultRow(place.name, place.count + ' ideas', idea, () => applyFilter({ category, term: place.name })));
+      results.append(resultRow(place.name, place.count + ' ideas', idea, () => applyFilter({ category, term: place.name }), place.photo));
     }
   } else {
     let ideas = matching(category, term);
