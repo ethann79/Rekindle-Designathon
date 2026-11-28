@@ -12,10 +12,10 @@ const INK = '#16171b';
 const CARD = 4.6; // card size for an idea with no tags
 const TAG_GROWTH = 0.9; // each tag (up to 3) makes a card a bit bigger
 const SUB = 12; // curve points per step along a string
-const HOME_DIST = 165;
+const HOME_DIST = 125;
 const MIN_DIST = 10;
 const MAX_DIST = 480;
-const STRING_OPACITY = 0.6;
+const STRING_OPACITY = 0.7;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -205,7 +205,7 @@ export class PointcloudScene {
       const dx = e.deltaX * unit;
       const dy = e.deltaY * unit;
       if (e.ctrlKey || e.metaKey) {
-        this.zoomBy(Math.exp(clamp(dy, -60, 60) * 0.01));
+        this.zoomBy(Math.exp(clamp(dy, -25, 25) * 0.01));
         return;
       }
       this.spin.yaw -= dx * 0.0025;
