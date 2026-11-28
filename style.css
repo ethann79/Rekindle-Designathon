@@ -75,7 +75,10 @@ textarea { min-height: 150px; resize: vertical; }
 .actions { margin-top: 18px; justify-content: flex-end; }
 .secondary { border: 1px solid var(--line); }
 
-#reader .image-preview { margin-top: 16px; height: 220px; border-radius: 12px; }
+#reader .image-preview { position: relative; margin-top: 16px; height: 220px; border-radius: 12px; }
+.thumb.writing { background-image: url(assets/icons/note.svg); background-position: center; background-size: 16px; }
+.place-label { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 20px); padding: 5px 11px 5px 8px; border-radius: 20px; background: rgb(255 255 255 / 92%); box-shadow: var(--shadow); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.place-label img { width: 14px; height: 14px; flex: none; }
 #idea-meta, #idea-body { margin-top: 12px; }
 #idea-body { white-space: pre-wrap; }
 #notice, #tip { position: fixed; pointer-events: none; border-radius: 12px; color: var(--ink); padding: 7px 12px; background: white; box-shadow: var(--shadow); font-size: 12px; }

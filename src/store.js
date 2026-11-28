@@ -1,6 +1,8 @@
 // Everything the artist owns: their ideas, places, tags (which ideas carry which tag) and where each idea
 // floats in the cloud. Tags and groupings are only ever made by the user, never automatically.
 // Saved in this browser's localStorage so work survives a reload; reset() goes back to the sample data.
+// When the sample data changes (seed.version), saved work moves onto the new sample and keeps only the
+// ideas the artist added themselves.
 
 import { cloudLayout, placeNewIdea } from './layout.js';
 import { hashString } from './random.js';
@@ -11,7 +13,8 @@ export const LANGS = ['en', 'zh', 'fr', 'other'];
 const HEX = /^#[0-9a-f]{6}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const STORAGE_KEY = 'animus.v2';
-const OLD_TAG_KEYS = ['animus.tags.v1', 'pointcloud.tags.v1']; // tag edits saved by earlier versions
+const OLD_TAG_KEYS = ['animus.tags.v1', 'pointcloud.tags.v1']; // tag edits for a sample that no longer exists
+const PHOTO_PATH = /^assets\/[\w-]+(\/[\w-]+)*\.(jpe?g|png|webp)$/i; // a location photo shipped with the app
 
 export const cleanName = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').slice(0, 32);
 export const keyOf = (name) => cleanName(name).toLocaleLowerCase();
@@ -32,6 +35,16 @@ function browserStorage() {
   } catch {
     return null; // blocked (private mode, sandboxed frame) or not a browser
   }
+}
+
+// A place, with the photo taken there if it has one.
+function cleanPlace(raw) {
+  if (!raw || typeof raw.id !== 'string' || !raw.id) return null;
+  const name = cleanLine(raw.name, 40);
+  if (!name) return null;
+  const place = { id: raw.id.slice(0, 80), name };
+  if (typeof raw.photo === 'string' && PHOTO_PATH.test(raw.photo)) place.photo = raw.photo;
+  return place;
 }
 
 const validPosition = (p) => Array.isArray(p) && p.length === 3 && p.every((v) => typeof v === 'number' && Number.isFinite(v));
@@ -56,8 +69,9 @@ function cleanIdea(raw, placeIds) {
   };
 }
 
-// seed: { tags, places, ideas } sample data. palette: colours handed out to new tags.
+// seed: { version, tags, places, ideas } sample data. palette: colours handed out to new tags.
 export function createStore({ seed, palette, storage = browserStorage() }) {
+  const seedVersion = seed.version ?? 1;
   const listeners = new Set();
   let ideas = []; // in the order they were added
   let byId = new Map();
@@ -98,7 +112,7 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
     if (!clean) return null;
     const existing = places.find((p) => p.name.toLocaleLowerCase() === clean.toLocaleLowerCase());
     if (existing) return existing;
-    const place = { id: newId('place'), name: clean };
+    const place = { id: newId('place'), name: clean }; // made by the artist, so no photo
     places.push(place);
     return place;
   }
@@ -114,7 +128,7 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
   }
 
   function seedState() {
-    places = seed.places.map((p) => ({ id: p.id, name: cleanLine(p.name, 40) }));
+    places = seed.places.map(cleanPlace).filter(Boolean);
     const ids = placeIds();
     setIdeas(seed.ideas.map((d) => cleanIdea(d, ids)).filter(Boolean));
     tagMap = new Map();
@@ -124,58 +138,64 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
       const keys = (d.tags || []).map((name) => ensureTag(name)?.key).filter(Boolean);
       assign.set(d.id, [...new Set(keys)]);
     });
+    // Sample ideas can bring their own spot in the cloud; the rest get one from the layout.
     const layout = cloudLayout(seed.ideas);
-    positions = new Map(seed.ideas.map((d, k) => [d.id, layout[k]]));
+    positions = new Map(seed.ideas.map((d, k) => [d.id, validPosition(d.position) ? d.position : layout[k]]));
   }
 
+  // Saved with an older sample: start from the current one and bring over the ideas the artist added,
+  // with their tags and place. They get a fresh spot near their tag-mates, since the cloud around them changed.
+  function upgradeSeed() {
+    const seedIds = new Set(seed.ideas.map((d) => d.id));
+    const own = ideas.filter((d) => d.id.startsWith('idea-') && !seedIds.has(d.id)).map((d) => ({
+      idea: d,
+      tags: (assign.get(d.id) || []).map((k) => tagMap.get(k)).filter(Boolean),
+      place: places.find((p) => p.id === d.place)?.name || '',
+    }));
+    seedState();
+    for (const { idea, tags, place } of own) {
+      const placeId = place ? createPlace(place)?.id || '' : '';
+      setIdeas([...ideas, { ...idea, place: placeId }]);
+      assign.set(idea.id, [...new Set(tags.map((t) => ensureTag(t.name, t.color)?.key).filter(Boolean))]);
+      positions.set(idea.id, positionFor(idea.id));
+    }
+  }
+
+  // Returns 'saved' when saved work was loaded as it is, 'upgraded' when it was moved onto a newer
+  // sample (and should be saved again), or false when there's nothing usable (start from the sample).
   function load() {
     if (!storage) return false;
     try {
       const raw = storage.getItem(STORAGE_KEY);
-      if (raw !== null) {
-        const data = JSON.parse(raw);
-        if (!data || data.v !== 2 || !Array.isArray(data.ideas) || !Array.isArray(data.places)) return false;
-        places = data.places
-          .filter((p) => p && typeof p.id === 'string' && cleanLine(p.name, 40))
-          .map((p) => ({ id: p.id, name: cleanLine(p.name, 40) }));
-        const ids = placeIds();
-        const seen = new Set();
-        setIdeas(data.ideas.map((d) => cleanIdea(d, ids)).filter((d) => d && !seen.has(d.id) && seen.add(d.id)));
-        tagMap = new Map();
-        assign = new Map();
-        (Array.isArray(data.tags) ? data.tags : []).forEach((t) => {
-          if (t && typeof t.name === 'string') ensureTag(t.name, t.color);
-        });
-        const saved = data.assign && typeof data.assign === 'object' ? data.assign : {};
-        ideas.forEach((d) => {
-          const keys = Array.isArray(saved[d.id]) ? saved[d.id] : [];
-          assign.set(d.id, [...new Set(keys.filter((k) => typeof k === 'string' && tagMap.has(k)))]);
-        });
-        const savedPos = data.positions && typeof data.positions === 'object' ? data.positions : {};
-        positions = new Map();
-        ideas.forEach((d) => {
-          if (validPosition(savedPos[d.id])) positions.set(d.id, savedPos[d.id]);
-        });
-        ideas.forEach((d) => {
-          if (!positions.has(d.id)) positions.set(d.id, positionFor(d.id));
-        });
-        return true;
-      }
-      // Tag edits saved by an earlier version: start from the sample ideas and apply them.
-      const old = OLD_TAG_KEYS.map((k) => storage.getItem(k)).find((v) => v !== null);
-      if (!old) return false;
-      const data = JSON.parse(old);
-      if (!data || data.v !== 1 || !Array.isArray(data.tags) || !data.assign || typeof data.assign !== 'object') return false;
-      seedState();
+      if (raw === null) return false;
+      const data = JSON.parse(raw);
+      if (!data || data.v !== 2 || !Array.isArray(data.ideas) || !Array.isArray(data.places)) return false;
+      const seen = new Set();
+      places = data.places.map(cleanPlace).filter((p) => p && !seen.has(p.id) && seen.add(p.id));
+      const ids = placeIds();
+      seen.clear();
+      setIdeas(data.ideas.map((d) => cleanIdea(d, ids)).filter((d) => d && !seen.has(d.id) && seen.add(d.id)));
       tagMap = new Map();
-      data.tags.forEach((t) => {
+      assign = new Map();
+      (Array.isArray(data.tags) ? data.tags : []).forEach((t) => {
         if (t && typeof t.name === 'string') ensureTag(t.name, t.color);
       });
+      const saved = data.assign && typeof data.assign === 'object' ? data.assign : {};
       ideas.forEach((d) => {
-        const keys = Array.isArray(data.assign[d.id]) ? data.assign[d.id] : [];
+        const keys = Array.isArray(saved[d.id]) ? saved[d.id] : [];
         assign.set(d.id, [...new Set(keys.filter((k) => typeof k === 'string' && tagMap.has(k)))]);
       });
-      return true;
+      const savedPos = data.positions && typeof data.positions === 'object' ? data.positions : {};
+      positions = new Map();
+      ideas.forEach((d) => {
+        if (validPosition(savedPos[d.id])) positions.set(d.id, savedPos[d.id]);
+      });
+      ideas.forEach((d) => {
+        if (!positions.has(d.id)) positions.set(d.id, positionFor(d.id));
+      });
+      if (data.seed === seedVersion) return 'saved';
+      upgradeSeed();
+      return 'upgraded';
     } catch {
       return false;
     }
@@ -187,6 +207,7 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
     try {
       storage.setItem(STORAGE_KEY, JSON.stringify({
         v: 2,
+        seed: seedVersion,
         ideas,
         places,
         tags: [...tagMap.values()].map(({ name, color }) => ({ name, color })),
@@ -224,8 +245,10 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
     return ideas.filter((d) => (assign.get(d.id) || []).includes(key)).map((d) => d.id).sort(byDate);
   }
 
-  if (!load()) seedState();
+  const loaded = load();
+  if (!loaded) seedState();
   prune();
+  if (loaded === 'upgraded') save();
 
   return {
     // ---------- ideas ----------
@@ -233,7 +256,7 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
     idea: (id) => byId.get(id) || null,
     positionOf: (id) => positions.get(id) || null,
 
-    // input: { type, title, body, place (id), placeName (creates a place), date, feeling, lang, image, tags: [names] }
+    // input: { type, title, caption, body, place (id), placeName (creates a place), date, feeling, lang, image, tags: [names] }
     // Returns the new idea's id, or null if it has no title.
     addIdea(input) {
       let placeId = input.place;
