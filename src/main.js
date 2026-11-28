@@ -178,18 +178,27 @@ function sync() {
   if (activeFilter) applyFilter(activeFilter, { keepCamera: true });
 }
 
+function inCategory(idea, cat) {
+  if (cat === 'Photos') return hasPhoto(idea);
+  if (cat === 'Notes') return kindName(idea) === 'Note';
+  return true;
+}
+
 function matching(cat, term) {
-  const words = term.toLowerCase().trim().split(/\s+/);
+  const words = term.toLocaleLowerCase().trim().split(/\s+/);
   return store.ideas().filter(idea => {
-    if (cat === 'Photos' && !hasPhoto(idea) || cat === 'Notes' && kindName(idea) !== 'Note') return false;
-    const text = [idea.title, idea.caption, idea.body, idea.date, placeName(idea), ...store.tagsOf(idea.id).map(t => t.name)].join(' ').toLowerCase();
-    return words.every(word => text.includes(word));
+    if (!inCategory(idea, cat)) return false;
+    const tags = store.tagsOf(idea.id).map(tag => tag.key);
+    const text = [idea.title, idea.caption, idea.body, idea.date, placeName(idea), ...tags].join(' ').toLocaleLowerCase();
+    return words.every(word => word.startsWith('#')
+      ? tags.some(tag => tag.includes(word.slice(1)))
+      : text.includes(word));
   }).sort((a,b) => b.date.localeCompare(a.date));
 }
 
 function applyFilter(filter, { keepCamera = false } = {}) {
   const list = filter && (filter.tag
-    ? store.members(filter.tag).map(id => store.idea(id))
+    ? store.members(filter.tag).map(id => store.idea(id)).filter(idea => inCategory(idea, filter.category))
     : matching(filter.category, filter.term));
   if (filter && !list.length) {
     if (keepCamera) applyFilter(null, { keepCamera });
@@ -200,7 +209,7 @@ function applyFilter(filter, { keepCamera = false } = {}) {
   launcher.classList.toggle('filtered', Boolean(filter));
   const label = filter && (filter.term || filter.category);
   scene.setQuery(filter ? { kind: filter.tag ? 'tag' : 'search', key: filter.tag || label, label, color: '#a99580', members: list.map(idea => scene.indexOf(idea.id)) } : null, { keepCamera });
-  $('#search-open span').textContent = filter ? label + ' · ' + list.length + ' ideas' : 'Search your ideas…';
+  $('#search-open span').textContent = filter ? label + ' · ' + list.length + (list.length === 1 ? ' idea' : ' ideas') : 'Search your ideas…';
   $('#search-open').setAttribute('aria-label', filter ? 'Search your ideas, filtered by ' + label : 'Search your ideas');
   $('#clear-filter').hidden = !filter;
   if (spotlight.open) spotlight.close();
@@ -223,6 +232,9 @@ function resultRow(title, subtitle, idea, action) {
 
 function renderSearch() {
   const term = query.value.trim();
+  const tagMatches = $('#tag-matches');
+  tagMatches.replaceChildren();
+  tagMatches.hidden = true;
   results.replaceChildren();
   for (const btn of $('#categories').children) btn.setAttribute('aria-pressed', btn.textContent === category);
   if (category === 'Places' && !term) {
@@ -233,7 +245,19 @@ function renderSearch() {
     }
   } else {
     let ideas = matching(category, term);
-    $('#result-label').textContent = term ? ideas.length + ' matching ideas' : category === 'Recent' ? 'Recent ideas' : category;
+    if (term) {
+      const needle = term.replace(/^#/, '').toLocaleLowerCase();
+      const visibleTags = new Set(ideas.flatMap(idea => store.tagsOf(idea.id).map(tag => tag.key)));
+      for (const tag of store.tags()) {
+        if (!visibleTags.has(tag.key) || !tag.key.includes(needle)) continue;
+        const chip = document.createElement('button');
+        chip.textContent = '#' + tag.name.replace(/^#/, '');
+        chip.onclick = () => applyFilter({ category, tag: tag.key, term: chip.textContent });
+        tagMatches.append(chip);
+      }
+      tagMatches.hidden = !tagMatches.childElementCount;
+    }
+    $('#result-label').textContent = term ? ideas.length + (ideas.length === 1 ? ' matching idea' : ' matching ideas') : category === 'Recent' ? 'Recent ideas' : category;
     if (category === 'Recent' && !term) {
       // The design leads with three distinct recent thumbnails.
       const featured = ['folio-0', 'folio-1', 'folio-10'];
@@ -295,10 +319,13 @@ query.onkeydown = event => {
     spotlight.close();
     return;
   }
-  if (event.key === 'ArrowDown') { event.preventDefault(); results.querySelector('button')?.focus(); }
+  if (event.key === 'ArrowDown') { event.preventDefault(); spotlight.querySelector('.results button')?.focus(); }
   if (event.key === 'Enter' && matching(category, query.value).length) {
-    if (category === 'Places' && !query.value.trim()) results.querySelector('button')?.click();
-    else applyFilter({ category, term: query.value.trim() });
+    const term = query.value.trim();
+    const exactTag = [...$('#tag-matches').children].find(chip => chip.textContent.toLocaleLowerCase() === term.toLocaleLowerCase());
+    if (exactTag) exactTag.click();
+    else if (category === 'Places' && !term) results.querySelector('button')?.click();
+    else applyFilter({ category, term });
   }
 };
 document.addEventListener('keydown', event => {

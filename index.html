@@ -23,9 +23,12 @@
   <div id="tip" hidden></div>
   <div id="notice" role="status"></div>
   <dialog id="spotlight" aria-label="Spotlight search">
-    <div class="search-field"><img src="assets/icons/search.svg" alt=""><input id="query" type="search" aria-label="Search ideas, places, or words" placeholder="Search ideas, places, or words…" autocomplete="off"><kbd>⌘ K</kbd></div>
+    <div class="search-field"><img src="assets/icons/search.svg" alt=""><input id="query" type="search" aria-label="Search ideas, tags, or places" placeholder="Search ideas, tags, or places…" autocomplete="off"><kbd>⌘ K</kbd></div>
     <nav id="categories" aria-label="Search categories"></nav>
-    <section class="results"><h2 id="result-label">Recent ideas</h2><div id="matches"></div></section>
+    <section class="results">
+      <div id="tag-matches" role="group" aria-label="Matching tags" hidden></div>
+      <h2 id="result-label">Recent ideas</h2><div id="matches"></div>
+    </section>
     <div class="help"><span>Enter to search</span><span>Esc to close</span></div>
   </dialog>
   <dialog id="composer" aria-labelledby="add-title">

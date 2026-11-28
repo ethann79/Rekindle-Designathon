@@ -93,6 +93,9 @@ body:has(#spotlight[open]) .launcher { opacity: 0; }
 .results h2, .help, #details label, #idea-meta { font-size: 12px; color: var(--muted); font-weight: 400; }
 .results h2 { text-transform: uppercase; margin: 10px 4px 8px; }
 #matches { max-height: min(44vh, 320px); overflow-y: auto; }
+#tag-matches { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 4px 2px; }
+#tag-matches button { padding: 5px 11px; border-radius: 20px; background: #f0ede6; font-size: 12px; }
+#tag-matches button:hover { background: var(--blush); }
 .row { width: 100%; display: flex; align-items: center; gap: 14px; padding: 8px; border-radius: 12px; text-align: left; }
 .row > img { margin-left: auto; }
 .row span { display: block; }
