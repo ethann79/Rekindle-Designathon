@@ -14,7 +14,7 @@
   <main id="stage" aria-label="Your spatial collection"></main>
   <header class="identity"><h1>animus</h1><p>Your collection</p></header>
   <div class="launcher">
-    <button id="search-open" class="search-field"><img src="assets/icons/search.svg" alt=""><span>Search your ideas…</span><kbd>⌘ K</kbd></button>
+    <button id="search-open" class="search-field" aria-label="Search your ideas" aria-haspopup="dialog" aria-controls="spotlight" aria-keyshortcuts="Meta+K Control+K"><img src="assets/icons/search.svg" alt=""><span>Search your ideas…</span><kbd>⌘ K</kbd></button>
     <button id="clear-filter" hidden>Clear search</button>
     <nav id="quick" aria-label="Browse collection"></nav>
   </div>
@@ -23,9 +23,12 @@
   <div id="tip" hidden></div>
   <div id="notice" role="status"></div>
   <dialog id="spotlight" aria-label="Spotlight search">
-    <div class="search-field"><img src="assets/icons/search.svg" alt=""><input id="query" type="search" aria-label="Search ideas, places, or words" placeholder="Search ideas, places, or words…" autocomplete="off"><kbd>⌘ K</kbd></div>
+    <div class="search-field"><img src="assets/icons/search.svg" alt=""><input id="query" type="search" aria-label="Search ideas, tags, or places" placeholder="Search ideas, tags, or places…" autocomplete="off"><kbd>⌘ K</kbd></div>
     <nav id="categories" aria-label="Search categories"></nav>
-    <section class="results"><h2 id="result-label">Recent ideas</h2><div id="matches"></div></section>
+    <section class="results">
+      <div id="tag-matches" role="group" aria-label="Matching tags" hidden></div>
+      <h2 id="result-label">Recent ideas</h2><div id="matches"></div>
+    </section>
     <div class="help"><span>Enter to search</span><span>Esc to close</span></div>
   </dialog>
   <dialog id="composer" aria-labelledby="add-title">
@@ -47,18 +50,35 @@
         <label>Tags<input class="field" id="tags" placeholder="Light, texture, colour" maxlength="180" aria-describedby="tag-hint"></label>
         <small id="tag-hint">Separate tags with commas.</small>
         <label>Location<input class="field" id="location" placeholder="Add a place" list="known-places" maxlength="40"></label>
-        <datalist id="known-places"></datalist>
       </div>
       <p class="capture-date">Date added · <time id="capture-date"></time></p>
       <div class="actions"><button type="button" data-close class="secondary">Cancel</button><button class="primary" id="save" disabled>Save idea</button></div>
     </form>
   </dialog>
-  <dialog id="reader" aria-labelledby="idea-title">
-    <div class="panel-head"><h2 id="idea-title"></h2><button class="dismiss" data-close aria-label="Close idea"><img src="assets/icons/close.svg" alt=""></button></div>
-    <div class="image-preview" id="detail-image"></div><p id="idea-caption"></p><p id="idea-body"></p>
+  <datalist id="known-places"></datalist>
+  <aside id="reader" aria-labelledby="reader-heading" hidden>
+    <header class="panel-head">
+      <h2 id="reader-heading" tabindex="-1"></h2>
+      <nav id="reader-nav" aria-label="Related ideas">
+        <button id="prev-related" aria-label="Previous related idea">←</button>
+        <button id="next-related" aria-label="Next related idea">→</button>
+      </nav>
+      <button id="close-reader" class="dismiss" aria-label="Close idea"><img src="assets/icons/close.svg" alt=""></button>
+    </header>
+    <div class="image-preview" id="detail-image"></div>
+    <input id="idea-title" class="inline-field" aria-label="Idea title" maxlength="120">
     <p id="idea-meta"></p>
-    <div id="idea-tags" aria-label="Tags"></div>
-    <button id="next-related" hidden><span><small id="shared-context"></small><strong id="related-title"></strong></span><span aria-hidden="true">→</span></button>
-  </dialog>
+    <div class="reader-fields">
+      <label>Caption<input id="idea-caption" class="inline-field" maxlength="120" placeholder="Add a caption"></label>
+      <label>Content<textarea id="idea-body" class="inline-field" rows="2" maxlength="2000" placeholder="Add your thoughts"></textarea></label>
+      <label>Location<input id="idea-location" class="inline-field" list="known-places" maxlength="40" placeholder="Add a place"></label>
+      <div>
+        <label for="idea-tag-input">Tags</label>
+        <div id="tag-tools"><div id="idea-tags"></div><button id="edit-tags">Edit tags</button></div>
+        <input id="idea-tag-input" class="inline-field" placeholder="Separate tags with commas" aria-label="Tags, separated by commas" hidden>
+      </div>
+    </div>
+    <p class="reader-saved">Date added · <time id="idea-date"></time></p>
+  </aside>
 </body>
 </html>

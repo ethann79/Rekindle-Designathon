@@ -52,7 +52,7 @@ export function preview(element, idea, placePhoto = null) {
   if (!own && !placePhoto) return;
   const canvas = document.createElement('canvas');
   canvas.width = element.classList.contains('thumb') ? 96 : 800;
-  canvas.height = element.classList.contains('thumb') ? 96 : 450;
+  canvas.height = element.classList.contains('thumb') ? 96 : 576; // the reader's 1.39 frame
   element.append(canvas);
   const ctx = canvas.getContext('2d');
   const drawn = own
@@ -109,8 +109,10 @@ export function nodeArt(idea, ready) {
   ctx.textBaseline = 'middle';
   ctx.font = 'italic 55px "Instrument Serif", Georgia, serif';
   const seedLines = [['light changes', 'everything'], ['a quieter', 'kind', 'of colour'], ['objects', 'that listen'], ['collect first,', 'connect later']];
-  const lines = seedLines[index - 32] || [''];
-  for (const word of (seedLines[index - 32] ? [] : (idea.body || idea.title).toLowerCase().split(/\s+/))) {
+  const text = (idea.body || idea.title).toLowerCase();
+  const original = seedLines[index - 32];
+  const lines = original?.join(' ') === text ? original : [''];
+  for (const word of (lines === original ? [] : text.split(/\s+/))) {
     const next = (lines.at(-1) + ' ' + word).trim();
     if (ctx.measureText(next).width > width * .84 && lines.at(-1)) {
       if (lines.length === 3) { lines[2] += '…'; break; }

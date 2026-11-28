@@ -271,6 +271,26 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
       return idea.id;
     },
 
+    updateIdea(id, { title, caption, body, placeName, tags }) {
+      const current = byId.get(id);
+      if (!current) return;
+      const updated = {
+        ...current,
+        title: cleanLine(title, 120) || current.title,
+        caption: cleanLine(caption, 120),
+        body: cleanBlock(body, 2000),
+        place: createPlace(placeName)?.id || '',
+      };
+      const keys = [...new Set(tags.map(name => ensureTag(name)?.key).filter(Boolean))];
+      const oldKeys = assign.get(id) || [];
+      if (updated.title === current.title && updated.caption === current.caption &&
+          updated.body === current.body && updated.place === current.place &&
+          keys.length === oldKeys.length && keys.every((key, i) => key === oldKeys[i])) return;
+      setIdeas(ideas.map(idea => idea.id === id ? updated : idea));
+      assign.set(id, keys);
+      changed();
+    },
+
     // Removes an idea and returns everything needed to put it back (see restoreIdea).
     deleteIdea(id) {
       const index = ideas.findIndex((d) => d.id === id);
