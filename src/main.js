@@ -8,12 +8,19 @@ const store = createStore({ seed, palette: ['#9c958a', '#a49d8e', '#979889'] });
 const spotlight = $('#spotlight'), composer = $('#composer'), reader = $('#reader');
 const launcher = $('.launcher');
 const query = $('#query'), capture = $('#capture'), results = $('#matches');
+const searchSuggestion = $('#show-web');
 const categories = [['Recent', 'recent'], ['Photos', 'photo'], ['Notes', 'note'], ['Places', 'place']];
 let category = 'Recent', mode = 'note', selectedPhoto = null, uploadVersion = 0;
 let memoName = '', recording = false;
 let activeFilter = null, readerThread = null, readerId = null, timer;
 const tagInput = $('#idea-tag-input');
+const drafts = new Map();
+const editFields = {
+  title: $('#idea-title'), caption: $('#idea-caption'), body: $('#idea-body'),
+  placeName: $('#idea-location'), tags: tagInput,
+};
 const dateFormatter = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium'});
+const editFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const formatDay = iso => dateFormatter.format(new Date(iso + 'T12:00:00'));
 const placeName = idea => store.place(idea.place)?.name || '';
 const kindName = idea => idea.type === 'voice' ? 'Voice memo' : hasPhoto(idea) ? 'Photo' : 'Note';
@@ -26,13 +33,24 @@ function icon(name) {
   return img;
 }
 
-function notice(text) {
-  $('#notice').textContent = text;
+function notice(text, undo) {
+  const message = $('#notice');
+  message.textContent = text;
+  if (undo) {
+    const button = document.createElement('button');
+    button.textContent = 'Undo';
+    button.onclick = undo;
+    message.append(button);
+  }
   clearTimeout(timer);
-  timer = setTimeout(() => { $('#notice').textContent = ''; }, 2600);
+  timer = setTimeout(() => { message.textContent = ''; }, undo ? 10000 : 2600);
 }
 
 function relatedThread(idea) {
+  if (activeFilter) {
+    const ids = filteredIdeas(activeFilter).map(item => item.id);
+    if (ids.includes(idea.id)) return ids.length > 1 ? { ids } : null;
+  }
   const placeMembers = () => store.ideas().filter(item => item.place === idea.place)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)).map(item => item.id);
   if (idea.place && readerThread?.place === idea.place) {
@@ -54,7 +72,6 @@ function relatedThread(idea) {
 
 function renderTags(id) {
   const tags = store.tagsOf(id);
-  tagInput.value = tags.map(tag => tag.name).join(', ');
   $('#edit-tags').textContent = tags.length ? 'Edit tags' : 'Add tags';
   $('#idea-tags').replaceChildren(...tags.map(tag => {
     const chip = document.createElement('button');
@@ -67,20 +84,62 @@ function renderTags(id) {
   }));
 }
 
-function saveReader() {
-  if (!readerId) return;
-  store.updateIdea(readerId, {
-    title: $('#idea-title').value, caption: $('#idea-caption').value,
-    body: $('#idea-body').value, placeName: $('#idea-location').value,
-    tags: tagInput.value.split(','),
-  });
-  const idea = store.idea(readerId);
-  if (idea.place !== $('#detail-image').dataset.place) showPhoto(idea); // the place was changed
-  $('#reader-heading').textContent = $('#idea-title').value = idea.title;
-  $('#idea-caption').value = idea.caption;
-  $('#idea-body').value = idea.body;
-  $('#idea-location').value = placeName(idea);
+function renderEditor(idea) {
+  editFields.title.setCustomValidity('');
+  const saved = { ...idea, placeName: placeName(idea), tags: store.tagsOf(idea.id).map(t => t.name).join(', ') };
+  const draft = drafts.get(idea.id);
+  for (const [key, field] of Object.entries(editFields)) {
+    field.defaultValue = saved[key];
+    field.value = draft ? draft[key] : saved[key];
+  }
+  $('#reader-actions').hidden = !draft;
+  tagInput.hidden = tagInput.value === tagInput.defaultValue;
+  $('#tag-tools').hidden = !tagInput.hidden;
+  renderTags(idea.id);
+  $('#reader-heading').textContent = idea.title;
   $('#reader-nav').hidden = !relatedThread(idea);
+  renderEdited(idea);
+}
+
+function updateDraft() {
+  if (!readerId) return;
+  editFields.title.setCustomValidity('');
+  const dirty = Object.values(editFields).some(field => field.value !== field.defaultValue);
+  if (dirty) {
+    const draft = Object.fromEntries(Object.entries(editFields).map(([key, field]) => [key, field.value]));
+    drafts.set(readerId, draft);
+  } else {
+    drafts.delete(readerId);
+  }
+  $('#reader-actions').hidden = !dirty;
+}
+
+$('#save-edits').onclick = () => {
+  const draft = drafts.get(readerId);
+  if (!draft) return;
+  if (!draft.title.trim()) {
+    editFields.title.focus();
+    editFields.title.setCustomValidity('Enter a title.');
+    editFields.title.reportValidity();
+    return;
+  }
+  store.updateIdea(readerId, { ...draft, tags: draft.tags.split(',') });
+  finishEditing();
+};
+$('#discard-edits').onclick = finishEditing;
+function finishEditing() {
+  drafts.delete(readerId);
+  const idea = store.idea(readerId);
+  renderEditor(idea);
+  if (idea.place !== $('#detail-image').dataset.place) showPhoto(idea);
+  $('#reader-heading').focus({ preventScroll: true });
+}
+
+function renderEdited(idea) {
+  $('#edited-line').hidden = !idea.editedAt;
+  const time = $('#idea-edited');
+  time.dateTime = idea.editedAt || '';
+  time.textContent = idea.editedAt ? editFormatter.format(new Date(idea.editedAt)) : '';
 }
 
 // The idea's own photo, or else the photo of the place it came from, labelled with that place.
@@ -98,7 +157,6 @@ function showPhoto(idea) {
 }
 
 function showIdea(idea) {
-  saveReader();
   readerId = idea?.id || null;
   if (!idea) {
     const hadFocus = reader.contains(document.activeElement);
@@ -108,17 +166,10 @@ function showIdea(idea) {
     return;
   }
   if (spotlight.open) spotlight.close();
-  $('#reader-heading').textContent = $('#idea-title').value = idea.title;
+  renderEditor(idea);
   $('#idea-meta').textContent = kindName(idea);
   $('#idea-date').dateTime = idea.date;
   $('#idea-date').textContent = formatDay(idea.date);
-  $('#idea-caption').value = idea.caption;
-  $('#idea-body').value = idea.body;
-  $('#idea-location').value = placeName(idea);
-  tagInput.hidden = true;
-  $('#tag-tools').hidden = false;
-  renderTags(idea.id);
-  $('#reader-nav').hidden = !relatedThread(idea);
   showPhoto(idea);
   reader.hidden = false;
   reader.scrollTop = 0;
@@ -126,7 +177,6 @@ function showIdea(idea) {
 }
 
 function navigateRelated(direction) {
-  saveReader();
   readerThread = relatedThread(store.idea(readerId));
   if (!readerThread) return;
   const ids = readerThread.ids;
@@ -142,24 +192,23 @@ $('#edit-tags').onclick = () => {
   tagInput.focus();
 };
 tagInput.onblur = () => {
-  if (!readerId || tagInput.hidden) return;
-  saveReader();
-  renderTags(readerId);
-  tagInput.hidden = true;
-  $('#tag-tools').hidden = false;
+  if (tagInput.value === tagInput.defaultValue) {
+    tagInput.hidden = true;
+    $('#tag-tools').hidden = false;
+  }
 };
-reader.addEventListener('change', saveReader);
+reader.addEventListener('input', updateDraft);
+reader.addEventListener('change', updateDraft);
 reader.addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.isComposing && event.target.matches('input')) {
     event.preventDefault();
-    event.target.blur();
-    (event.target === tagInput ? $('#edit-tags') : $('#reader-heading')).focus();
+    const target = drafts.has(readerId) ? $('#save-edits') : $('#reader-heading');
+    target.focus();
   } else if (event.key === 'Escape' && event.target.matches('input, textarea')) {
     event.stopPropagation();
     scene.clearSelection();
   }
 });
-window.addEventListener('pagehide', saveReader);
 
 const scene = new AnimusScene($('#stage'), {
   onSelect: showIdea,
@@ -174,6 +223,49 @@ const scene = new AnimusScene($('#stage'), {
   onEscape: () => applyFilter(null),
 });
 $('#close-reader').onclick = () => scene.clearSelection();
+const deleteDialog = $('#delete-dialog');
+$('#delete-idea').onclick = () => {
+  const idea = store.idea(readerId);
+  if (!idea) return;
+  deleteDialog.dataset.ideaId = idea.id;
+  $('#delete-description').textContent = `Remove “${idea.title}” and its version history from your collection?`;
+  deleteDialog.showModal();
+};
+$('#confirm-delete').onclick = () => {
+  const id = deleteDialog.dataset.ideaId;
+  deleteDialog.close();
+  drafts.delete(id);
+  store.deleteIdea(id);
+};
+
+$('#open-history').onclick = () => {
+  const versions = store.versions(readerId);
+  const list = $('#versions');
+  list.replaceChildren();
+  versions.reverse().forEach((version, index) => {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    const time = document.createElement('time');
+    time.dateTime = version.savedAt;
+    time.textContent = version.savedAt.length === 10 ? formatDay(version.savedAt) : editFormatter.format(new Date(version.savedAt));
+    summary.append(`Version ${versions.length - index}${index === 0 ? ' · Current' : ''}`, time);
+    const fields = document.createElement('dl');
+    for (const [label, value] of [
+      ['Title', version.title], ['Caption', version.caption], ['Content', version.body],
+      ['Location', version.placeName], ['Tags', version.tags.join(', ')],
+    ]) {
+      if (!value) continue;
+      const term = document.createElement('dt'), description = document.createElement('dd');
+      term.textContent = label;
+      description.textContent = value;
+      fields.append(term, description);
+    }
+    details.open = index === 0;
+    details.append(summary, fields);
+    list.append(details);
+  });
+  $('#history-dialog').showModal();
+};
 
 function sync() {
   const ideas = store.ideas();
@@ -198,6 +290,10 @@ function matching(cat, term) {
   const words = term.toLocaleLowerCase().trim().split(/\s+/);
   return store.ideas().filter(idea => {
     if (!inCategory(idea, cat)) return false;
+    if (cat === 'Places') {
+      const place = placeName(idea).toLocaleLowerCase();
+      return Boolean(place) && words.every(word => place.includes(word));
+    }
     const tags = store.tagsOf(idea.id).map(tag => tag.key);
     const text = [idea.title, idea.caption, idea.body, idea.date, placeName(idea), ...tags].join(' ').toLocaleLowerCase();
     return words.every(word => word.startsWith('#')
@@ -206,10 +302,14 @@ function matching(cat, term) {
   }).sort((a,b) => b.date.localeCompare(a.date));
 }
 
+function filteredIdeas(filter) {
+  if (filter.place) return store.ideas().filter(idea => idea.place === filter.place);
+  if (filter.tag) return store.members(filter.tag).map(id => store.idea(id)).filter(idea => inCategory(idea, filter.category));
+  return matching(filter.category, filter.term);
+}
+
 function applyFilter(filter, { keepCamera = false } = {}) {
-  const list = filter && (filter.tag
-    ? store.members(filter.tag).map(id => store.idea(id)).filter(idea => inCategory(idea, filter.category))
-    : matching(filter.category, filter.term));
+  const list = filter && filteredIdeas(filter);
   if (filter && !list.length) {
     if (keepCamera) applyFilter(null, { keepCamera });
     return;
@@ -248,14 +348,19 @@ function renderSearch() {
   tagMatches.hidden = true;
   results.replaceChildren();
   for (const btn of $('#categories').children) btn.setAttribute('aria-pressed', btn.textContent === category);
-  if (category === 'Places' && !term) {
+  let ideas = matching(category, term);
+  searchSuggestion.hidden = !term || !ideas.length;
+  searchSuggestion.querySelector('span').textContent = term;
+  searchSuggestion.setAttribute('aria-label', 'Search for ' + term);
+  if (category === 'Places') {
     $('#result-label').textContent = 'Places';
-    for (const place of store.places().filter(p => p.count)) {
-      const idea = store.ideas().find(i => i.place === place.id);
-      results.append(resultRow(place.name, place.count + ' ideas', idea, () => applyFilter({ category, term: place.name }), place.photo));
+    const places = new Set(ideas.map(idea => idea.place));
+    for (const place of store.places().filter(p => places.has(p.id))) {
+      const idea = ideas.find(i => i.place === place.id);
+      results.append(resultRow(place.name, place.count + (place.count === 1 ? ' idea' : ' ideas'), idea,
+        () => applyFilter({ category, place: place.id, term: place.name }), place.photo));
     }
   } else {
-    let ideas = matching(category, term);
     if (term) {
       const needle = term.replace(/^#/, '').toLocaleLowerCase();
       const visibleTags = new Set(ideas.flatMap(idea => store.tagsOf(idea.id).map(tag => tag.key)));
@@ -276,7 +381,10 @@ function renderSearch() {
       const recent = [...captured, ...featured.map(id => store.idea(id)).filter(Boolean), ...ideas];
       ideas = [...new Set(recent)].slice(0, 3);
     }
-    for (const idea of ideas) results.append(resultRow(idea.title, meta(idea), idea, () => scene.select(scene.indexOf(idea.id))));
+    for (const idea of ideas) results.append(resultRow(idea.title, meta(idea), idea, () => {
+      if (term) applyFilter({ category, term });
+      scene.select(scene.indexOf(idea.id));
+    }));
   }
   if (!results.children.length) {
     const empty = document.createElement('p');
@@ -322,6 +430,14 @@ $('#search-open').addEventListener('animationend', event => {
 });
 $('#clear-filter').onclick = () => applyFilter(null);
 query.oninput = renderSearch;
+function submitSearch() {
+  const term = query.value.trim();
+  const exactTag = [...$('#tag-matches').children].find(chip => chip.textContent.toLocaleLowerCase() === term.toLocaleLowerCase());
+  if (exactTag) exactTag.click();
+  else if (category === 'Places' && !term) results.querySelector('button')?.click();
+  else applyFilter({ category, term });
+}
+searchSuggestion.onclick = submitSearch;
 query.onkeydown = event => {
   if (event.key === 'Escape') {
     event.preventDefault();
@@ -329,22 +445,13 @@ query.onkeydown = event => {
     spotlight.close();
     return;
   }
-  if (event.key === 'ArrowDown') { event.preventDefault(); spotlight.querySelector('.results button')?.focus(); }
-  if (event.key === 'Enter' && matching(category, query.value).length) {
-    const term = query.value.trim();
-    const exactTag = [...$('#tag-matches').children].find(chip => chip.textContent.toLocaleLowerCase() === term.toLocaleLowerCase());
-    if (exactTag) exactTag.click();
-    else if (category === 'Places' && !term) results.querySelector('button')?.click();
-    else applyFilter({ category, term });
-  }
-};
-document.addEventListener('keydown', event => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+  if (event.key === 'ArrowDown') {
     event.preventDefault();
-    if (spotlight.open) spotlight.close();
-    else if (!composer.open) openSearch();
+    const first = searchSuggestion.hidden ? results.querySelector('button') : searchSuggestion;
+    first?.focus();
   }
-});
+  if (event.key === 'Enter' && !event.isComposing) submitSearch();
+};
 
 function updateSave() {
   const ready = { photo: selectedPhoto, note: $('#writing').value.trim(), voice: memoName && !recording };
@@ -447,7 +554,14 @@ for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListene
   const r = dialog.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
 });
-store.subscribe(({saved}) => { sync(); notice(saved ? 'Idea saved' : 'Saved for this visit only'); });
+store.subscribe(({ saved, deleted }) => {
+  sync();
+  if (deleted) {
+    notice(saved ? 'Idea deleted' : 'Deleted for this visit only', () => store.restoreIdea(deleted));
+  } else {
+    notice(saved ? 'Idea saved' : 'Saved for this visit only');
+  }
+});
 // Canvas text needs the actual face loaded before the note textures are painted.
 await Promise.race([
   document.fonts.load('italic 15px "Instrument Serif"').catch(() => {}),

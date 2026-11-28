@@ -367,7 +367,8 @@ export class AnimusScene {
   // Reform around a search ({ kind, key, label, color, members }) or back to the full cloud (null).
   setQuery(query, { keepCamera = false } = {}) {
     const signature = (q) => (q && q.members.length ? `${q.kind}:${q.key}:${q.members.join(',')}` : '');
-    if (keepCamera && signature(query) === signature(this.query)) return; // nothing to reform
+    const stringsReady = this.query ? this.lineStrings[0] === this.query : !this.queryLabel;
+    if (keepCamera && stringsReady && signature(query) === signature(this.query)) return;
     this.query = query && query.members.length ? query : null;
     if (this.selected >= 0 && !keepCamera && !(this.query && this.query.members.includes(this.selected))) {
       this.clearSelection(false);
@@ -380,19 +381,18 @@ export class AnimusScene {
     this.to = layout.pos;
     this.morph = { t: 0, dur: 1.3, fade: true };
 
-    this.lineStrings = this.query ? [this.query] : this.tagStrings;
-    this.rebuildLines();
-
     if (this.queryLabel) disposeSprite(this.queryLabel);
     this.queryLabel = null;
     if (this.query) {
       const n = this.query.members.length;
       const text = `${this.query.label} · ${n} idea${n === 1 ? '' : 's'}`;
       this.queryLabel = labelSprite(text, 0.034, { dot: this.query.color, border: this.query.color });
-      this.queryLabel.position.set(0, this.queryRadius + 9, 0);
+      this.queryLabel.material.depthTest = false;
       this.group.add(this.queryLabel);
     }
 
+    this.lineStrings = this.query ? [this.query] : this.tagStrings;
+    this.rebuildLines();
     this.refreshStyles();
     if (!keepCamera) this.recenter(1.3);
   }
@@ -445,16 +445,20 @@ export class AnimusScene {
 
   // ---------- strings ----------
 
+  segmentCount(string) {
+    return string === this.query ? string.members.length : Math.max(0, string.members.length - 1) * SUB;
+  }
+
   rebuildLines() {
     let segments = 0;
-    for (const s of this.lineStrings) segments += Math.max(0, s.members.length - 1) * SUB;
+    for (const s of this.lineStrings) segments += this.segmentCount(s);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segments * 6), 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(segments * 6), 3));
     this.lines.geometry.dispose();
     this.lines.geometry = geometry;
     // Curves share the live positions of the cards they connect.
-    this.curves = this.lineStrings.filter(s => s.members.length > 1).map(s =>
+    this.curves = this.lineStrings.filter(s => s !== this.query && s.members.length > 1).map(s =>
       new THREE.CatmullRomCurve3(s.members.map(i => this.cards[i].position))
     );
   }
@@ -462,6 +466,13 @@ export class AnimusScene {
   writeLines() {
     const arr = this.lines.geometry.attributes.position.array;
     let o = 0;
+    if (this.query && this.lineStrings[0] === this.query) {
+      for (const index of this.query.members) {
+        this.queryLabel.position.toArray(arr, o);
+        this.cards[index].position.toArray(arr, o + 3);
+        o += 6;
+      }
+    }
     const point = new THREE.Vector3();
     for (const curve of this.curves) {
       const steps = (curve.points.length - 1) * SUB;
@@ -565,7 +576,7 @@ export class AnimusScene {
     const c = new THREE.Color();
     let o = 0;
     for (const s of this.lineStrings) {
-      const vertices = Math.max(0, s.members.length - 1) * SUB * 2;
+      const vertices = this.segmentCount(s) * 2;
       c.set(s.color);
       if (keys && !keys.has(s.key)) c.lerp(this.bg, 0.9);
       for (let v = 0; v < vertices; v++, o += 3) c.toArray(colors, o);

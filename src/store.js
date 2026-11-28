@@ -63,6 +63,11 @@ function cleanIdea(raw, placeIds) {
     body: cleanBlock(raw.body, 2000),
     place: placeIds.has(raw.place) ? raw.place : '',
     date,
+    editedAt: typeof raw.editedAt === 'string' && Number.isFinite(Date.parse(raw.editedAt)) ? raw.editedAt : null,
+    history: Array.isArray(raw.history) ? raw.history.filter(v => v &&
+      typeof v.savedAt === 'string' && Number.isFinite(Date.parse(v.savedAt)) &&
+      [v.title, v.caption, v.body, v.placeName].every(value => typeof value === 'string') &&
+      Array.isArray(v.tags) && v.tags.every(tag => typeof tag === 'string')) : [],
     feeling: cleanLine(raw.feeling, 30),
     lang: LANGS.includes(raw.lang) ? raw.lang : 'en',
     image: typeof raw.image === 'string' && raw.image.startsWith('data:image/') ? raw.image : null,
@@ -203,7 +208,7 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
 
   // Returns false if the browser refused to save (for example, storage is full of images).
   function save() {
-    if (!storage) return true;
+    if (!storage) return false;
     try {
       storage.setItem(STORAGE_KEY, JSON.stringify({
         v: 2,
@@ -220,10 +225,26 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
     }
   }
 
-  function changed() {
+  function changed(event = {}) {
     prune();
     const saved = save();
-    listeners.forEach((fn) => fn({ saved }));
+    listeners.forEach((fn) => fn({ saved, ...event }));
+  }
+
+  function versionOf(idea) {
+    return {
+      savedAt: idea.editedAt || idea.date, title: idea.title, caption: idea.caption, body: idea.body,
+      placeName: places.find(p => p.id === idea.place)?.name || '',
+      tags: (assign.get(idea.id) || []).map(key => tagMap.get(key).name),
+    };
+  }
+
+  function recordEdit(idea, keys) {
+    const previous = byId.get(idea.id);
+    const updated = { ...idea, editedAt: new Date().toISOString(), history: [...previous.history, versionOf(previous)] };
+    assign.set(idea.id, keys);
+    setIdeas(ideas.map(item => item.id === idea.id ? updated : item));
+    changed();
   }
 
   const byDate = (a, b) => {
@@ -254,6 +275,10 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
     // ---------- ideas ----------
     ideas: () => ideas.slice(),
     idea: (id) => byId.get(id) || null,
+    versions(id) {
+      const idea = byId.get(id);
+      return idea ? [...idea.history, versionOf(idea)] : [];
+    },
     positionOf: (id) => positions.get(id) || null,
 
     // input: { type, title, caption, body, place (id), placeName (creates a place), date, feeling, lang, image, tags: [names] }
@@ -286,9 +311,7 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
       if (updated.title === current.title && updated.caption === current.caption &&
           updated.body === current.body && updated.place === current.place &&
           keys.length === oldKeys.length && keys.every((key, i) => key === oldKeys[i])) return;
-      setIdeas(ideas.map(idea => idea.id === id ? updated : idea));
-      assign.set(id, keys);
-      changed();
+      recordEdit(updated, keys);
     },
 
     // Removes an idea and returns everything needed to put it back (see restoreIdea).
@@ -304,7 +327,7 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
       setIdeas(ideas.filter((d) => d.id !== id));
       assign.delete(id);
       positions.delete(id);
-      changed();
+      changed({ deleted: snapshot });
       return snapshot;
     },
 
@@ -348,15 +371,15 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
       const tag = ensureTag(name);
       if (!tag) return null;
       const keys = assign.get(id);
-      if (!keys.includes(tag.key)) keys.push(tag.key);
-      changed();
+      if (!keys.includes(tag.key)) {
+        recordEdit(byId.get(id), [...keys, tag.key]);
+      }
       return tag;
     },
     remove(id, key) {
       const keys = assign.get(id);
       if (!keys || !keys.includes(key)) return;
-      assign.set(id, keys.filter((k) => k !== key));
-      changed();
+      recordEdit(byId.get(id), keys.filter((k) => k !== key));
     },
 
     // ---------- everything ----------

@@ -14,7 +14,7 @@
   <main id="stage" aria-label="Your spatial collection"></main>
   <header class="identity"><h1>animus</h1></header>
   <div class="launcher intro">
-    <button id="search-open" class="search-field" aria-label="Search your ideas" aria-haspopup="dialog" aria-controls="spotlight" aria-keyshortcuts="Meta+K Control+K"><img src="assets/icons/search.svg" alt=""><span>Search your ideas…</span><kbd>⌘ K</kbd></button>
+    <button id="search-open" class="search-field" aria-label="Search your ideas" aria-haspopup="dialog" aria-controls="spotlight"><img src="assets/icons/search.svg" alt=""><span>Search your ideas…</span></button>
     <button id="clear-filter" hidden>Clear search</button>
     <nav id="quick" aria-label="Browse collection"></nav>
   </div>
@@ -22,11 +22,13 @@
   <div id="tip" hidden></div>
   <div id="notice" role="status"></div>
   <dialog id="spotlight" aria-label="Spotlight search">
-    <div class="search-field"><img src="assets/icons/search.svg" alt=""><input id="query" type="search" aria-label="Search ideas, tags, or places" placeholder="Search ideas, tags, or places…" autocomplete="off"><kbd>⌘ K</kbd></div>
+    <div class="search-field"><img src="assets/icons/search.svg" alt=""><input id="query" type="search" aria-label="Search ideas, tags, or places" placeholder="Search ideas, tags, or places…" autocomplete="off"></div>
+    <button id="show-web" hidden><img src="assets/icons/search.svg" alt=""><span></span><img src="assets/icons/arrow.svg" alt=""></button>
     <nav id="categories" aria-label="Search categories"></nav>
     <section class="results">
       <div id="tag-matches" role="group" aria-label="Matching tags" hidden></div>
-      <h2 id="result-label">Recent ideas</h2><div id="matches"></div>
+      <h2 id="result-label">Recent ideas</h2>
+      <div id="matches"></div>
     </section>
     <div class="help"><span>Enter to search</span><span>Esc to close</span></div>
   </dialog>
@@ -77,7 +79,30 @@
         <input id="idea-tag-input" class="inline-field" placeholder="Separate tags with commas" aria-label="Tags, separated by commas" hidden>
       </div>
     </div>
-    <p class="reader-saved">Date added · <time id="idea-date"></time></p>
+    <div class="reader-saved">
+      <div class="date-row">
+        <p>Date added · <time id="idea-date"></time></p>
+        <button id="open-history" aria-haspopup="dialog" aria-controls="history-dialog">Version history</button>
+      </div>
+      <p id="edited-line" hidden>Last edited · <time id="idea-edited"></time></p>
+    </div>
+    <button id="delete-idea" class="danger" aria-haspopup="dialog" aria-controls="delete-dialog">Delete idea</button>
+    <div id="reader-actions" class="actions" hidden>
+      <button id="discard-edits" class="secondary">Discard</button>
+      <button id="save-edits" class="primary">Save changes</button>
+    </div>
   </aside>
+  <dialog id="history-dialog" aria-labelledby="history-title">
+    <header class="panel-head"><h2 id="history-title">Version history</h2><button class="dismiss" data-close aria-label="Close version history"><img src="assets/icons/close.svg" alt=""></button></header>
+    <div id="versions"></div>
+  </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
+    <header class="panel-head"><h2 id="delete-title">Delete idea?</h2></header>
+    <p id="delete-description"></p>
+    <div class="actions">
+      <button class="secondary" data-close autofocus>Cancel</button>
+      <button id="confirm-delete" class="danger">Delete idea</button>
+    </div>
+  </dialog>
 </body>
 </html>
