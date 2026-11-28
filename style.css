@@ -1,4 +1,4 @@
-/* Animus. Dark theme (default): every panel is near-black glass over the Galaxy starfield, with a faint
+/* Animus. Dark theme (default): every panel is near-black glass over the Particles background, with a faint
    nebula tint, star specks and edges lit like starlight, so the UI reads as part of the same space.
    Light theme below. Switch with THEME in src/theme.js; keep --bg in sync with COLORS.bg there. */
 :root {
@@ -53,13 +53,14 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
 html { background: var(--bg); }
-body { background: transparent; } /* so the starfield behind the page stays visible */
-button, input { font: inherit; color: inherit; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--line-strong); outline-offset: 2px; }
+body { background: transparent; } /* so the particles behind the page stay visible */
+button, input, select, textarea { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--line-strong); outline-offset: 2px; }
+[hidden] { display: none !important; }
 * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 
-/* Galaxy starfield, behind everything (src/galaxy.js) */
-.galaxy-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+/* Particles background, behind everything (src/particles.js) */
+.particles-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
 
 #stage { position: fixed; inset: 0; }
 #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
@@ -197,6 +198,65 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--line-strong
 .tip small { display: block; color: var(--muted); font-size: 12px; }
 
 .hint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; font-size: 12px; color: var(--muted); white-space: nowrap; pointer-events: none; }
+
+/* Top-bar "add" button */
+.view-controls .primary-pill { padding: 0 16px; border-color: var(--line-strong); background: var(--raise-strong); font-weight: 600; box-shadow: var(--edge), 0 0 24px -8px var(--glow); }
+
+/* Places: add + delete */
+.place-item { display: flex; align-items: center; gap: 2px; }
+.place-item .row { flex: 1; min-width: 0; }
+.row-x { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.row-x:hover { background: var(--raise-strong); color: var(--ink); }
+.add-place { margin: 2px 0 6px; }
+.add-place input { width: 100%; height: 32px; padding: 0 10px; border: 1px dashed var(--line-strong); border-radius: 9px; background: transparent; font-size: 14px; }
+.add-place input::placeholder { color: var(--muted); }
+.add-place input:focus { outline: none; border-style: solid; background: var(--field); }
+
+/* Idea panel extras */
+.body-text { white-space: pre-wrap; }
+.danger-zone { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.danger { width: 100%; height: 38px; border: 1px solid rgba(255, 99, 99, 0.35); border-radius: 10px; background: rgba(255, 99, 99, 0.08); color: #ff9c9c; cursor: pointer; }
+.danger:hover { background: rgba(255, 99, 99, 0.16); box-shadow: 0 0 22px -8px rgba(255, 99, 99, 0.6); }
+:root[data-theme="light"] .danger { color: #b42318; border-color: rgba(180, 35, 24, 0.35); background: rgba(180, 35, 24, 0.06); }
+
+/* Add-an-idea form */
+.idea-form { display: grid; gap: 14px; margin-top: 6px; }
+.idea-form .field { display: grid; gap: 6px; }
+.idea-form .field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.idea-form label, .idea-form legend { font-size: 12px; font-weight: 600; color: var(--muted); }
+.idea-form input:not([type=radio]):not([type=checkbox]):not([type=file]), .idea-form select, .idea-form textarea {
+  width: 100%; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); font-size: 16px;
+}
+.idea-form textarea { resize: vertical; line-height: 1.45; }
+.idea-form input:focus, .idea-form select:focus, .idea-form textarea:focus { outline: none; border-color: var(--line-strong); box-shadow: 0 0 22px -8px var(--glow); }
+.idea-form select option { background: var(--panel-solid); color: var(--ink); }
+.idea-form input[type=file] { font-size: 13px; color: var(--muted); }
+.idea-form input[type=file]::file-selector-button { margin-right: 10px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--raise-strong); color: var(--ink); cursor: pointer; }
+.types { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
+.types legend { margin-bottom: 6px; }
+.type-option { position: relative; }
+.type-option input { position: absolute; opacity: 0; pointer-events: none; }
+.type-option span { display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--ink); cursor: pointer; }
+.type-option input:checked + span { border-color: var(--line-strong); background: var(--raise-strong); box-shadow: 0 0 20px -8px var(--glow); }
+.type-option input:focus-visible + span { outline: 2px solid var(--line-strong); outline-offset: 2px; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400 !important; font-size: 13px !important; }
+.preview canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; border: 1px solid var(--line); }
+.form-chips:empty { display: none; }
+.form-error { margin: 0; color: #ff9c9c; font-size: 14px; }
+:root[data-theme="light"] .form-error { color: #b42318; }
+.form-actions { display: flex; gap: 8px; }
+.form-actions button { height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px; background: none; cursor: pointer; }
+.form-actions .primary { flex: 1; border-color: var(--line-strong); background: var(--raise-strong); font-weight: 600; }
+.form-actions .primary:hover { box-shadow: 0 0 24px -6px var(--glow); }
+
+/* Toast (with Undo) */
+.toast {
+  position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 6;
+  display: flex; align-items: center; gap: 14px; max-width: min(520px, calc(100vw - 32px)); padding: 10px 10px 10px 16px;
+  border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel-solid);
+  box-shadow: var(--edge), 0 0 30px -10px var(--glow); font-size: 14px;
+}
+.toast button { flex: none; height: 32px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--raise-strong); font-weight: 600; cursor: pointer; }
 
 @media (max-width: 1180px) { .hint { display: none; } }
 @media (max-width: 760px) {

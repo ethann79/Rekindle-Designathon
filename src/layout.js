@@ -131,3 +131,37 @@ export function focusLayout(base, members, { spacing = 12.5, gap = 9, depth = 0.
   for (const k of others) outer = Math.max(outer, Math.hypot(pos[k][0], pos[k][1], pos[k][2]));
   return { pos, radius, outer };
 }
+
+// Where a newly added idea should float: somewhere with room around it, leaning towards ideas that share
+// its tags (so its strings stay short-ish), without regrouping anything that's already there.
+export function placeNewIdea(existing, mates, { seed = 1, radius = 58, minGap = 13, tries = 90 } = {}) {
+  const rand = mulberry32(seed);
+  let target = null;
+  if (mates.length) {
+    target = [0, 0, 0];
+    for (const m of mates) for (let c = 0; c < 3; c++) target[c] += m[c] / mates.length;
+  }
+  let best = [0, 0, 0];
+  let bestScore = -Infinity;
+  for (let t = 0; t < tries; t++) {
+    let x;
+    let y;
+    let z;
+    do {
+      x = rand() * 2 - 1;
+      y = rand() * 2 - 1;
+      z = rand() * 2 - 1;
+    } while (x * x + y * y + z * z > 1);
+    const p = [x * radius, y * radius, z * radius];
+    let nearest = Infinity;
+    for (const q of existing) nearest = Math.min(nearest, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]));
+    const room = Math.min(nearest, minGap * 1.5); // enough room matters, extra room doesn't
+    const pull = target ? -Math.hypot(p[0] - target[0], p[1] - target[1], p[2] - target[2]) * 0.35 : 0;
+    const score = room * 2 + pull;
+    if (score > bestScore) {
+      bestScore = score;
+      best = p;
+    }
+  }
+  return best;
+}

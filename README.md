@@ -6,7 +6,12 @@ A 3D prototype of an idea archive for **illustrators, visual artists and writers
 - **Strings show what's connected.** Ideas that share a tag are tied together by a coloured string, oldest to newest. The cloud is loosely arranged so these strings stay readable, but it is deliberately not sorted into neat groups. You can explore it without searching.
 - **Search to reform.** Search (or click) a tag or a place. The cloud reforms: everything with that tag, or captured at that place, gathers in the centre on a single string, spiralling from oldest (bottom) to newest (top). The camera zooms in on it. Everything else stays right around it, dimmed, so you still see the rest of the cloud.
 
-The background is the **Galaxy** starfield from [React Bits](https://reactbits.dev), ported to plain JavaScript (`src/galaxy.js`). The stars jump to warp whenever the cloud reforms. Its settings, and a one-line switch between the dark starfield and a light "ink on paper" version, are in `src/theme.js`.
+- **Make it yours.** **+ Add idea** opens a form: pick what it is (sketch, photo, colour study, writing, quote, voice note), upload an image, write or paste text, choose or create a place, set the date and add tags. Uploaded sketches and handwriting can have their paper turned dark so the marks glow like the rest of the cloud. New ideas fly into the cloud near ideas that share their tags.
+- **Delete with undo.** Every idea's panel has **Delete idea**, with an Undo toast for a few seconds. Empty places can be deleted from the list, and a tag disappears once no idea uses it.
+
+The background is the **Particles** effect from [React Bits](https://reactbits.dev), ported to plain JavaScript (`src/particles.js`). A ripple of light runs through it whenever the cloud reforms or a new idea is added. Its settings, and a one-line switch between the dark theme and a light "ink on paper" version, are in `src/theme.js`.
+
+Everything is saved in the browser (localStorage), including uploaded images, which are shrunk to 384 px. **Reset to the sample ideas** at the bottom of the list starts over.
 
 The data is sample content for one bilingual illustrator and writer in Toronto (`src/data.js`).
 
@@ -34,38 +39,40 @@ To share a live link: in the repo, go to **Settings → Pages** and deploy from 
 | Search a tag or place | Type in the search box, or click one in the lists on the left |
 | Preview a tag's string | Hover the tag in the list |
 | Open an idea | Click its card. The cloud turns it to face you and its panel opens. |
+| Add an idea | **+ Add idea** (top right) |
 | Tag an idea | In its panel, type a tag and press Enter. A new name creates a new tag. Click × on a tag to remove it. |
+| Delete an idea | **Delete idea** at the bottom of its panel (Undo appears for a few seconds) |
+| Add / delete a place | Type in **+ Add a place** under the places list; × deletes a place with no ideas |
 | Go back | Esc (closes the idea first, then clears the search), or Recenter |
-
-Tag edits are saved in the browser (localStorage). **Reset demo tags** puts the sample tags back.
 
 ## Files
 
 ```
 index.html        page shell + import map (three.js version is pinned here)
 style.css         UI around the canvas (search, lists, panel, tooltip), dark and light colours
-src/main.js       entry: loads data + tags, lays out the cloud, wires search, scene and UI together
-src/data.js       sample ideas, tags and places  ← edit this first
-src/store.js      the user's tags: add / remove, which ideas carry them, saved to localStorage
-src/layout.js     cloud positions (default) and the search reform (centre spiral + outer shell)
-src/scene.js      three.js scene: cards, strings, rotation, zoom, picking, reform animation
-src/textures.js   placeholder thumbnails + text labels drawn on canvas
-src/ui.js         search box, tag/place lists, tooltip, idea panel with the tag editor
+src/main.js       entry: loads the store, wires search, scene, UI and background together
+src/data.js       sample ideas, tags and places (used the first time, and on reset)
+src/store.js      the artist's ideas, places, tags and cloud positions: add / delete / undo, saved to localStorage
+src/layout.js     cloud positions, where new ideas go, and the search reform (centre spiral + shell)
+src/scene.js      three.js scene: cards appearing / leaving, strings, rotation, zoom, picking, reform animation
+src/textures.js   idea cards (uploads or placeholders), inkOnNight() for sketches, text labels
+src/ui.js         search, tag/place lists, idea panel (tags, delete), add-idea form, undo toast
 src/random.js     seeded random so the cloud looks the same on every load
-src/galaxy.js     Galaxy starfield background (React Bits port, no React needed) + src/galaxy.css
-src/theme.js      dark / light switch, scene colours and Galaxy settings
+src/particles.js  Particles background (React Bits port, no React needed) + src/particles.css
+src/theme.js      dark / light switch, scene colours and Particles settings
 ```
 
-`window.animus` exposes `{ scene, store, galaxy, search(kind, key) }` in the browser console for debugging, e.g. `animus.search('tag', 'grandma')`.
+`window.animus` exposes `{ scene, store, particles, search(kind, key) }` in the browser console for debugging, e.g. `animus.search('tag', 'grandma')`.
 
-## Adding or changing data
+## Changing the sample data
 
-Add ideas to `INSIGHTS` in `src/data.js`. Each one needs an `id`, `type`, `title`, `place`, `date` (`YYYY-MM-DD`), `feeling` and `tags` (an array of tag names, can be empty). `body` and `lang` are optional. Starting tags and their colours are in `TAGS`, and places are in `PLACES`.
+The sample ideas in `src/data.js` load the first time someone opens the app (and after a reset); after that, the browser's saved copy is used. Each sample idea needs an `id`, `type`, `title`, `place`, `date` (`YYYY-MM-DD`), `feeling` and `tags` (an array of tag names, can be empty). `body` and `lang` are optional. Starting tags and their colours are in `TAGS`, and places are in `PLACES`. To see edits to the sample data, click **Reset to the sample ideas**.
 
 ## Next steps for whoever picks this up
 
-- [ ] **Capture flow**: a "+" button and a quick-capture sheet (photo / sketch upload / text, then tags) that adds a card live.
-- [ ] **Real media**: replace `drawThumb` in `src/textures.js` with real images (keep them square). For scanned sketches or photos of handwriting, use `inkOnNight(image)` from the same file: the paper drops out and the marks become light ink on a dark card, so uploads blend into the starfield. Typed writing can reuse the `note` card style (light text on a dark card).
+- [ ] **Edit an idea** after adding it (title, text, place, date, image).
+- [ ] **Voice notes**: record or upload audio and play it in the panel (voice notes are a placeholder card for now).
+- [ ] **Accounts / sync**: ideas only live in one browser. A backend (or export/import as a file) would let artists move between devices; localStorage also fills up after a lot of images.
 - [ ] **Time search**: reform by date range ("everything from last winter").
 - [ ] **Rename / recolour / merge tags** from the tag list.
 - [ ] **Resurfacing**: an "On this spot" or "One year ago" card that reforms around an old idea.

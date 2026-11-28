@@ -164,16 +164,48 @@ const PAINTERS = {
   },
 };
 
-export function drawThumb(insight, color, size = 128) {
+// The card for an idea. Ideas with an uploaded image show it (once it has loaded, onReady is called so
+// a texture can refresh); the rest get a placeholder drawn for their type.
+export function drawThumb(insight, color, size = 128, onReady) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const g = canvas.getContext('2d');
+  g.save();
   g.scale(size / 128, size / 128);
   const paint = PAINTERS[insight.type] || PAINTERS.note;
   paint(g, insight, color, mulberry32(hashString(insight.id)));
   g.lineWidth = 2;
   g.strokeStyle = T.border;
   g.strokeRect(1, 1, 126, 126);
+  g.restore();
+  if (insight.image) {
+    const img = new Image();
+    img.onload = () => {
+      g.drawImage(img, 0, 0, size, size);
+      g.lineWidth = Math.max(2, size / 64);
+      g.strokeStyle = T.border;
+      g.strokeRect(0, 0, size, size);
+      onReady?.();
+    };
+    img.src = insight.image;
+  }
+  return canvas;
+}
+
+// For uploaded photos and colour studies: a square crop from the middle, with the card's border.
+export function squareImage(source, size = 384) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d');
+  const w = source.naturalWidth || source.videoWidth || source.width;
+  const h = source.naturalHeight || source.videoHeight || source.height;
+  const scale = Math.max(size / w, size / h);
+  g.fillStyle = T.paper;
+  g.fillRect(0, 0, size, size);
+  g.drawImage(source, (size - w * scale) / 2, (size - h * scale) / 2, w * scale, h * scale);
+  g.lineWidth = Math.max(2, size / 64);
+  g.strokeStyle = T.border;
+  g.strokeRect(0, 0, size, size);
   return canvas;
 }
 

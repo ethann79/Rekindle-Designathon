@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="src/galaxy.css">
+  <link rel="stylesheet" href="src/particles.css">
   <link rel="stylesheet" href="style.css">
   <!-- No build step: three.js comes from a CDN, pinned to one version. -->
   <script type="importmap">
@@ -21,7 +21,7 @@
   <script type="module" src="src/main.js"></script>
 </head>
 <body>
-  <div id="galaxy" class="galaxy-bg" aria-hidden="true"></div>
+  <div id="particles" class="particles-bg" aria-hidden="true"></div>
   <div id="stage" aria-label="3D cloud of captured ideas"></div>
 
   <header class="bar">
@@ -33,6 +33,7 @@
     </div>
     <div id="active-search" class="active-search" aria-live="polite" hidden></div>
     <div class="view-controls">
+      <button type="button" id="add-idea" class="primary-pill">+ Add idea</button>
       <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
       <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
       <button type="button" data-recenter>Recenter</button>
@@ -44,8 +45,11 @@
     <ul id="tag-list" class="rows"></ul>
     <h2>Places</h2>
     <ul id="place-list" class="rows"></ul>
+    <form id="add-place" class="add-place" autocomplete="off">
+      <input name="place" maxlength="40" placeholder="+ Add a place" aria-label="Add a place">
+    </form>
     <p class="note">Strings tie together ideas that share a tag, oldest to newest. Click a tag or place to gather it in the centre.</p>
-    <button type="button" id="reset-tags" class="text-button">Reset demo tags</button>
+    <button type="button" id="reset-tags" class="text-button">Reset to the sample ideas</button>
   </aside>
 
   <aside id="panel" class="panel card" hidden>
@@ -55,6 +59,7 @@
 
   <datalist id="tag-options"></datalist>
   <div id="tip" class="tip" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <p class="hint">Scroll or drag to rotate · Pinch or Ctrl/⌘ + scroll to zoom · Click an idea · Esc to go back</p>
 </body>
 </html>

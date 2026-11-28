@@ -1,6 +1,6 @@
 // One place to switch the look.
-//   'dark'  = Galaxy starfield behind the cloud; panels and idea cards are dark so they sit inside it (default)
-//   'light' = the Galaxy's ink stars on paper
+//   'dark'  = glowing Particles behind the cloud; panels and idea cards are dark so they sit inside it (default)
+//   'light' = the Particles drawn as ink on paper
 // The CSS colours for each theme live in style.css under :root and :root[data-theme="light"].
 export const THEME = 'dark';
 
@@ -29,17 +29,20 @@ const THEMES = {
 
 export const COLORS = THEMES[THEME];
 
-// Settings for the Galaxy background (same names as the React Bits <Galaxy /> props).
-export const GALAXY_OPTIONS = {
-  density: 1,
-  glowIntensity: 0.3,
-  flareIntensity: 1,
-  starSpeed: 0.5,
-  mouseRepulsion: true,
-  // Clicking and dragging are used to pick and rotate ideas, so warp is triggered by searches instead.
-  clickWarp: false,
-  transparent: true,
+// Settings for the Particles background (same names as the React Bits <Particles /> props).
+export const PARTICLE_OPTIONS = {
+  particleColors: ['#ffffff'],
+  particleCount: 200,
+  particleSpread: 10,
+  speed: 0.1,
+  particleBaseSize: 100,
+  glow: 0.5,
+  twinkle: 0.3,
+  moveParticlesOnHover: true,
+  hoverEffect: 'parallax',
+  // Clicking and dragging are used to pick and rotate ideas, so bursts of light come from searches
+  // and new ideas instead of every click.
+  clickBurst: false,
   lightMode: THEME === 'light',
-  backgroundColor: COLORS.bg,
-  dpr: 1.5,
+  pixelRatio: 1.5,
 };

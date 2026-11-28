@@ -1,15 +1,14 @@
-// Entry point: load the sample data and tags, lay out the cloud, then start the scene and UI.
+// Entry point: load the artist's ideas (or the sample ones), then start the background, scene and UI.
 
 import { TAGS, TAG_PALETTE, PLACES, INSIGHTS } from './data.js';
 import { createStore } from './store.js';
-import { cloudLayout } from './layout.js';
 import { AnimusScene } from './scene.js';
 import { createUI } from './ui.js';
-import { createGalaxy } from './galaxy.js';
-import { THEME, COLORS, GALAXY_OPTIONS } from './theme.js';
+import { createParticles } from './particles.js';
+import { THEME, COLORS, PARTICLE_OPTIONS } from './theme.js';
 
 document.documentElement.dataset.theme = THEME;
-const galaxy = createGalaxy(document.getElementById('galaxy'), GALAXY_OPTIONS);
+const particles = createParticles(document.getElementById('particles'), PARTICLE_OPTIONS);
 
 // Labels are drawn onto canvases, so wait (briefly) for the web font first.
 await Promise.race([
@@ -18,12 +17,15 @@ await Promise.race([
 ]).catch(() => {});
 
 const PLACE_COLOR = COLORS.place;
-const store = createStore({ tags: TAGS, insights: INSIGHTS, palette: TAG_PALETTE });
-const indexOf = new Map(INSIGHTS.map((d, k) => [d.id, k]));
-const basePos = cloudLayout(INSIGHTS);
+const store = createStore({ seed: { tags: TAGS, places: PLACES, ideas: INSIGHTS }, palette: TAG_PALETTE });
 const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 
-// One string per tag, members oldest to newest, as indices into INSIGHTS.
+let scene = null;
+let search = null; // { kind: 'tag' | 'place', key }
+let lastSaved = true; // false when the browser refused the last save
+let indexOf = new Map(); // idea id -> index in the scene
+
+// One string per tag, members oldest to newest, as indices into the scene's ideas.
 const tagStrings = () =>
   store.strings().map((s) => ({ key: s.key, name: s.name, color: s.color, members: s.ids.map((id) => indexOf.get(id)) }));
 
@@ -35,14 +37,11 @@ function resolve(query) {
     if (!tag) return null;
     return { kind: 'tag', key: tag.key, label: tag.name, color: tag.color, members: store.members(tag.key).map((id) => indexOf.get(id)) };
   }
-  const place = PLACES.find((p) => p.id === query.key);
+  const place = store.place(query.key);
   if (!place) return null;
-  const members = INSIGHTS.filter((d) => d.place === place.id).sort(byDate).map((d) => indexOf.get(d.id));
+  const members = store.ideas().filter((d) => d.place === place.id).sort(byDate).map((d) => indexOf.get(d.id));
   return { kind: 'place', key: place.id, label: place.name, color: PLACE_COLOR, members };
 }
-
-let scene = null;
-let search = null;
 
 function applySearch(query, { keepCamera = false } = {}) {
   const result = resolve(query);
@@ -50,13 +49,21 @@ function applySearch(query, { keepCamera = false } = {}) {
   const changed = (found ? `${found.kind}:${found.key}` : '') !== (search ? `${search.kind}:${search.key}` : '');
   search = found ? { kind: found.kind, key: found.key } : null;
   scene.setQuery(found, { keepCamera: keepCamera && !!found });
-  if (changed) galaxy.warp(); // the starfield jumps forward while the cloud reforms
   ui.setSearch(found);
+  if (changed) particles.burst(); // a ripple of light while the cloud reforms
+  if (query && !found && !keepCamera) ui.toast('Nothing there yet. Add an idea to that place first.');
+}
+
+// Push the store's current ideas, positions and strings into the scene.
+function syncScene() {
+  const ideas = store.ideas();
+  indexOf = new Map(ideas.map((d, k) => [d.id, k]));
+  scene.setIdeas(ideas, ideas.map((d) => store.positionOf(d.id)));
+  scene.setStrings(tagStrings());
+  if (search) applySearch(search, { keepCamera: true });
 }
 
 const ui = createUI({
-  insights: INSIGHTS,
-  places: PLACES,
   store,
   onSearch: (query) => applySearch(query),
   onClearSearch: () => applySearch(null),
@@ -65,23 +72,27 @@ const ui = createUI({
   onClose: () => scene.clearSelection(false),
   onZoom: (factor) => scene.zoomBy(factor),
   onRecenter: () => scene.recenter(),
+  onAdded: (id) => {
+    scene.select(indexOf.get(id)); // fly to the new card and open it
+    particles.burst();
+    if (lastSaved) ui.toast('Added to the cloud.');
+  },
 });
 
 scene = new AnimusScene(document.getElementById('stage'), {
-  insights: INSIGHTS,
-  basePos,
   onHover: ui.hover,
   onSelect: (d) => (d ? ui.showInsight(d.id) : ui.hidePanel()),
   onEscape: () => applySearch(null),
 });
-scene.setStrings(tagStrings());
+syncScene();
 
-// When tags change: redraw strings, and re-run the active search so the centre group stays right.
-store.subscribe(() => {
-  scene.setStrings(tagStrings());
-  if (search) applySearch(search, { keepCamera: true });
+// When anything changes (ideas, tags, places): redraw, and warn if the browser couldn't save.
+store.subscribe(({ saved }) => {
+  lastSaved = saved;
+  syncScene();
   ui.refresh();
+  if (!saved) ui.toast("Couldn't save in this browser (storage is full). This change stays until you reload.", null, 7);
 });
 
 // Handy for poking at things from the browser console.
-window.animus = { scene, store, galaxy, search: (kind, key) => applySearch({ kind, key }) };
+window.animus = { scene, store, particles, search: (kind, key) => applySearch({ kind, key }) };

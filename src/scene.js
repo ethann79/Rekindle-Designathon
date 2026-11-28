@@ -44,29 +44,29 @@ function disposeSprite(sprite) {
 }
 
 export class AnimusScene {
-  // insights: the data; basePos: cloudLayout() result (one [x, y, z] per insight)
-  constructor(container, { insights, basePos, onHover = () => {}, onSelect = () => {}, onEscape = () => {} }) {
+  // Ideas arrive later through setIdeas(), and again whenever ideas are added or deleted.
+  constructor(container, { onHover = () => {}, onSelect = () => {}, onEscape = () => {} }) {
     this.container = container;
-    this.insights = insights;
-    this.base = basePos;
+    this.insights = [];
+    this.base = [];
     this.onHover = onHover;
     this.onSelect = onSelect;
     this.onEscape = onEscape;
 
-    this.cur = Float32Array.from(basePos.flat());
+    this.cur = new Float32Array(0);
     this.from = this.cur.slice();
-    this.to = basePos;
-    this.morph = null;
+    this.to = [];
+    this.morph = null; // { t, dur, fade } moving cards from `from` to `to`; fade = strings fade in too
     this.flight = null;
 
     this.query = null; // { kind, key, label, color, members } while a search is active
     this.queryRadius = 0;
     this.queryOuter = 0;
-    this.baseOuter = Math.max(...basePos.map((p) => Math.hypot(p[0], p[1], p[2])));
+    this.baseOuter = 0;
     this.lit = null; // ideas currently highlighted (null = everything)
     this.tagStrings = [];
     this.lineStrings = [];
-    this.tagsByIndex = insights.map(() => []);
+    this.tagsByIndex = [];
     this.tagLabels = new Map();
     this.queryLabel = null;
     this.preview = null; // tag hovered in the legend
@@ -104,7 +104,7 @@ export class AnimusScene {
   // ---------- setup ----------
 
   initRenderer() {
-    // Transparent, so the Galaxy starfield (or whatever is behind #stage) shows through.
+    // Transparent, so the Particles background (or whatever is behind #stage) shows through.
     const renderer = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }));
     renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -130,16 +130,25 @@ export class AnimusScene {
   }
 
   initCards() {
-    this.cards = this.insights.map((d, index) => {
-      const texture = new THREE.CanvasTexture(drawThumb(d, mediaColor(d.id)));
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = 4;
-      const card = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
-      card.userData.index = index;
-      this.group.add(card);
-      return card;
-    });
-    this.cards.forEach((_, i) => this.setScale(i));
+    this.cards = [];
+    this.cardById = new Map();
+  }
+
+  makeCard(idea) {
+    const texture = new THREE.CanvasTexture(drawThumb(idea, mediaColor(idea.id), 256, () => {
+      texture.needsUpdate = true; // the uploaded image has loaded
+    }));
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    const card = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+    this.group.add(card);
+    return card;
+  }
+
+  disposeCard(card) {
+    this.group.remove(card);
+    card.material.map?.dispose();
+    card.material.dispose();
   }
 
   initStrings() {
@@ -283,6 +292,71 @@ export class AnimusScene {
 
   // ---------- public API (used by main.js / ui.js) ----------
 
+  // The ideas and their resting positions in the cloud (one [x, y, z] each). Call again after ideas are
+  // added or deleted: existing cards stay where they are, new ones fly out from the centre, deleted ones go.
+  setIdeas(ideas, basePos) {
+    const sameIds = ideas.length === this.insights.length && ideas.every((d, i) => d.id === this.insights[i].id);
+    if (sameIds) {
+      this.insights = ideas; // titles etc. may be fresher; cards and positions stay as they are
+      return;
+    }
+    const oldIndex = new Map(this.insights.map((d, i) => [d.id, i]));
+    const oldCur = this.cur;
+    const selectedId = this.selected >= 0 ? this.insights[this.selected].id : null;
+    if (this.hovered >= 0) this.onHover(null);
+    this.hovered = -1;
+
+    const cards = new Map();
+    const cur = new Float32Array(ideas.length * 3);
+    this.cards = ideas.map((d, i) => {
+      const card = this.cardById.get(d.id) || this.makeCard(d);
+      card.userData.index = i;
+      cards.set(d.id, card);
+      const was = oldIndex.get(d.id);
+      if (was !== undefined) cur.set(oldCur.subarray(was * 3, was * 3 + 3), i * 3);
+      else cur.set(basePos[i].map((v) => v * 0.05), i * 3); // new: starts near the centre
+      return card;
+    });
+    for (const [id, card] of this.cardById) if (!cards.has(id)) this.disposeCard(card);
+    this.cardById = cards;
+
+    // Indices change, so anything that refers to ideas by index is remapped or cleared here.
+    // main.js calls setStrings() (and setQuery() during a search) right after this.
+    const newIndex = new Map(ideas.map((d, i) => [d.id, i]));
+    if (this.query) {
+      const members = this.query.members.map((i) => newIndex.get(this.insights[i].id)).filter((i) => i !== undefined);
+      this.query = members.length ? { ...this.query, members } : null;
+    }
+    this.insights = ideas;
+    this.base = basePos;
+    this.baseOuter = basePos.reduce((m, p) => Math.max(m, Math.hypot(p[0], p[1], p[2])), 0);
+    this.tagsByIndex = ideas.map(() => []);
+    this.tagStrings = [];
+    this.lineStrings = [];
+    this.lit = null;
+    this.rebuildLines();
+
+    const layout = this.query ? focusLayout(basePos, this.query.members) : { pos: basePos, radius: 0, outer: 0 };
+    this.queryRadius = layout.radius;
+    this.queryOuter = layout.outer;
+    this.cur = cur;
+    this.from = cur.slice();
+    this.to = layout.pos;
+    this.morph = { t: 0, dur: 0.9, fade: false };
+
+    const keep = selectedId && newIndex.has(selectedId) ? newIndex.get(selectedId) : -1;
+    this.selected = keep;
+    if (selectedId && keep < 0) this.onSelect(null, -1); // the open idea was deleted
+    this.cards.forEach((_, i) => this.setScale(i));
+    this.applyPositions();
+    this.refreshStyles();
+  }
+
+  // Index of an idea by id (or -1).
+  indexOf(id) {
+    return this.insights.findIndex((d) => d.id === id);
+  }
+
   // The default strings: one per tag, members in date order. Called again whenever tags change.
   setStrings(tagStrings) {
     this.tagStrings = tagStrings;
@@ -313,7 +387,7 @@ export class AnimusScene {
     this.queryOuter = layout.outer;
     this.from = this.cur.slice();
     this.to = layout.pos;
-    this.morph = { t: 0, dur: 1.3 };
+    this.morph = { t: 0, dur: 1.3, fade: true };
 
     this.lineStrings = this.query ? [] : this.tagStrings;
     this.rebuildLines();
@@ -444,6 +518,7 @@ export class AnimusScene {
 
   applyPositions() {
     const k = this.morph ? ease(this.morph.t) : 1;
+    const fadeK = this.morph && this.morph.fade ? k : 1;
     const n = this.insights.length;
     for (let i = 0; i < n; i++) {
       const to = this.to[i];
@@ -453,9 +528,9 @@ export class AnimusScene {
     if (!this.morph) this.from = this.cur.slice();
 
     // Strings fade in as the cloud settles into its new shape.
-    this.lines.material.opacity = STRING_OPACITY * k;
-    this.tube.material.opacity = 0.9 * k;
-    if (this.queryLabel) this.queryLabel.material.opacity = k;
+    this.lines.material.opacity = STRING_OPACITY * fadeK;
+    this.tube.material.opacity = 0.9 * fadeK;
+    if (this.queryLabel) this.queryLabel.material.opacity = fadeK;
     this.writeLines();
     this.writeTube();
     for (const s of this.tagStrings) {
