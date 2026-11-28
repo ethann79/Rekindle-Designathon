@@ -469,16 +469,11 @@ export class AnimusScene {
 
   writeLines() {
     const arr = this.lines.geometry.attributes.position.array;
-    const a = new THREE.Vector3(), b = new THREE.Vector3(), point = new THREE.Vector3();
-    const axis = new THREE.Vector3(), arc = new THREE.Quaternion();
+    const bend = new THREE.Vector3(), point = new THREE.Vector3();
     let offset = 0;
     for (const { start, end, hub } of this.links) {
-      const r0 = start.length(), r1 = end.length();
-      a.copy(start).normalize();
-      b.copy(end).normalize();
-      arc.setFromUnitVectors(a, b);
-      axis.set(arc.x, arc.y, arc.z).normalize();
-      const angle = 2 * Math.acos(clamp(arc.w, -1, 1));
+      // Bow the chord slightly outward while letting long threads pass through the core.
+      bend.addVectors(start, end).multiplyScalar(.09);
       point.copy(start);
       for (let k = 1; k <= SUB; k++, offset += 6) {
         point.toArray(arr, offset);
@@ -487,8 +482,7 @@ export class AnimusScene {
           // Sweep outward from the search term to each match on its shell.
           point.copy(end).applyAxisAngle(WEB_AXIS, .72 * (1 - t)).multiplyScalar(t);
         } else {
-          // Follow the globe surface between floating endpoints.
-          point.copy(a).applyAxisAngle(axis, angle * t).multiplyScalar(r0 + (r1 - r0) * t);
+          point.lerpVectors(start, end, t).addScaledVector(bend, 4 * t * (1 - t));
         }
         point.toArray(arr, offset + 3);
       }

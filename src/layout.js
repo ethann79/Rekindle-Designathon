@@ -6,17 +6,19 @@ import { mulberry32 } from './random.js';
 export const GLOBE_RADIUS = 46;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
-// Evenly spaced directions, with a partial turn between each depth slice.
-export function spherePoint(index, count, radius) {
+// Stagger distance independently of angle so the web has a core as well as an outer edge.
+export function cloudPoint(index, count, radius, innerFraction = .2) {
   const z = (2 * index + 1) / count - 1;
   const ring = Math.sqrt(1 - z * z);
   const angle = index * GOLDEN_ANGLE + 0.4;
-  return [Math.cos(angle) * ring * radius, Math.sin(angle) * ring * radius, z * radius];
+  const depth = (0.63 + index * Math.SQRT2) % 1;
+  const r = radius * (innerFraction + (1 - innerFraction) * depth);
+  return [Math.cos(angle) * ring * r, Math.sin(angle) * ring * r, z * r];
 }
 
-export function onGlobe(position) {
+export function withinGlobe(position) {
   const length = Math.hypot(...position);
-  return length ? position.map(v => v * GLOBE_RADIUS / length) : [0, GLOBE_RADIUS, 0];
+  return length > GLOBE_RADIUS ? position.map(v => v * GLOBE_RADIUS / length) : position;
 }
 
 // "Cloud" view: ideas scattered through a sphere. On purpose this does NOT group ideas by tag.
@@ -133,7 +135,7 @@ export function focusLayout(base, members, { spacing = 12.5, gap = 9, depth = 0.
   }
 
   members.forEach((k, j) => {
-    pos[k] = spherePoint(j, n, radius);
+    pos[k] = cloudPoint(j, n, radius, .65);
   });
 
   let outer = inner;
@@ -161,8 +163,7 @@ export function placeNewIdea(existing, mates, { seed = 1, radius = GLOBE_RADIUS,
       y = rand() * 2 - 1;
       z = rand() * 2 - 1;
     } while (x * x + y * y + z * z > 1);
-    const scale = radius / (Math.hypot(x, y, z) || 1);
-    const p = [x * scale, y * scale, z * scale];
+    const p = [x * radius, y * radius, z * radius];
     let nearest = Infinity;
     for (const q of existing) nearest = Math.min(nearest, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]));
     const room = Math.min(nearest, minGap * 1.5); // enough room matters, extra room doesn't
