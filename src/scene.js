@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { drawLabel } from './textures.js';
-import { nodeArt } from './artwork.js';
+import { hasPhoto, nodeArt } from './artwork.js';
 import { placement, slotOf } from './collection.js';
 import { focusLayout } from './layout.js';
 import { COLORS } from './theme.js';
@@ -272,7 +272,15 @@ export class AnimusScene {
   setIdeas(ideas, basePos) {
     const sameIds = ideas.length === this.insights.length && ideas.every((d, i) => d.id === this.insights[i].id);
     if (sameIds) {
-      this.insights = ideas; // titles etc. may be fresher; cards and positions stay as they are
+      ideas.forEach((idea, i) => {
+        const previous = this.insights[i];
+        if (!hasPhoto(idea) && (idea.body || idea.title) !== (previous.body || previous.title)) {
+          const texture = this.cards[i].material.map;
+          texture.image = nodeArt(idea);
+          texture.needsUpdate = true;
+        }
+      });
+      this.insights = ideas;
       return;
     }
     const oldIndex = new Map(this.insights.map((d, i) => [d.id, i]));
@@ -412,7 +420,7 @@ export class AnimusScene {
 
   // Esc: first closes the open idea, then clears the search.
   escape() {
-    if (!this.clearSelection(true) && this.query) this.onEscape();
+    if (!this.clearSelection() && this.query) this.onEscape();
   }
 
   zoomBy(factor) {
@@ -506,7 +514,6 @@ export class AnimusScene {
   // Which tags are highlighted: the selected idea's tags, or the tag hovered in the legend.
   focusKeys() {
     if (this.query) return null;
-    if (this.selected >= 0) return new Set(this.tagsByIndex[this.selected]);
     if (this.preview) return new Set([this.preview]);
     return null;
   }
