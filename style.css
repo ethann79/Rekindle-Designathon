@@ -33,7 +33,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .modes button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 
 /* Legend */
-.legend { position: fixed; left: 16px; bottom: 16px; width: 260px; padding: 14px 16px; }
+.legend { position: fixed; left: 16px; bottom: 16px; width: 290px; padding: 14px 16px; }
 .legend h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .legend ul { list-style: none; margin: 0; padding: 0; }
 .key { display: flex; align-items: center; gap: 9px; width: 100%; padding: 5px 2px; border: 0; background: none; text-align: left; cursor: pointer; }
@@ -73,6 +73,9 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 @media (max-width: 1100px) { .hint { display: none; } }
 @media (max-width: 700px) {
-  .legend { right: 16px; width: auto; }
+  .legend { right: 16px; width: auto; padding: 8px 12px; }
+  .legend h2, .legend .note { display: none; }
+  .legend ul { display: flex; flex-wrap: wrap; gap: 0 12px; }
+  .key { width: auto; font-size: 13px; }
   .panel { top: auto; left: 16px; width: auto; max-height: 62vh; z-index: 4; }
 }

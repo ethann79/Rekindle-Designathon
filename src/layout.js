@@ -82,7 +82,8 @@ export function placeLayout(nodes, places, { seed = 11, radius = 72, height = 90
   const rand = mulberry32(seed);
   const anchors = new Map(
     places.map((p, k) => {
-      const angle = (k / places.length) * Math.PI * 2 - Math.PI / 2;
+      // Offset by half a step so no pillar sits right in front of the time axis.
+      const angle = ((k + 0.5) / places.length) * Math.PI * 2 - Math.PI / 2;
       return [p.id, [Math.cos(angle) * radius, Math.sin(angle) * radius]];
     }),
   );

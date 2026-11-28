@@ -8,10 +8,10 @@ import { drawThumb, drawLabel } from './textures.js';
 const BG = '#f4f4f1';
 const INK = '#16171b';
 const SUGGESTED = '#a9adb8';
-const CARD = 5.5; // insight card size in world units
+const CARD = 6; // insight card size in world units
 const HOME = {
-  ideas: { pos: [0, 40, 215], target: [0, 0, 0] },
-  places: { pos: [0, 75, 215], target: [0, -5, 0] },
+  ideas: { pos: [0, 35, 180], target: [0, 0, 0] },
+  places: { pos: [0, 62, 190], target: [0, -6, 0] },
 };
 const HUB_GEOMETRY = new THREE.SphereGeometry(1, 32, 16);
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -114,7 +114,7 @@ export class HarmonyScene {
         // Big ideas are spheres sized by how many insights connect to them.
         obj = new THREE.Mesh(HUB_GEOMETRY, new THREE.MeshBasicMaterial({ color: node.color, transparent: true }));
         obj.userData.radius = 1.6 + Math.sqrt(node.degree) * 0.9;
-        obj.userData.label = labelSprite(node.data.name, 3.6, { background: 'rgba(255, 255, 255, 0.85)' });
+        obj.userData.label = labelSprite(node.data.name, 4.6, { background: 'rgba(255, 255, 255, 0.85)' });
         this.scene.add(obj.userData.label);
       }
       obj.userData.index = index;
@@ -156,8 +156,8 @@ export class HarmonyScene {
     list.forEach((place) => {
       const [x, z] = anchors.get(place.id);
       pillars.push(x, bottom - 6, z, x, top + 4, z);
-      const label = labelSprite(place.name, 3.8, { background: 'rgba(255, 255, 255, 0.9)' });
-      label.position.set(x, bottom - 11, z);
+      const label = labelSprite(place.name, 5, { background: 'rgba(255, 255, 255, 0.9)' });
+      label.position.set(x, bottom - 12, z);
       group.add(label);
     });
     pillars.push(0, bottom, 0, 0, top, 0); // the time axis in the middle
@@ -177,7 +177,7 @@ export class HarmonyScene {
 
     const fmt = (t) => new Date(t).toLocaleDateString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' });
     [[t0, bottom], [t1, top]].forEach(([t, y]) => {
-      const label = labelSprite(fmt(t), 3, { color: '#5b5f6b', background: 'rgba(244, 244, 241, 0.9)' });
+      const label = labelSprite(fmt(t), 4, { color: '#5b5f6b', background: 'rgba(244, 244, 241, 0.9)' });
       label.position.set(0, y, 0);
       group.add(label);
     });
@@ -203,7 +203,16 @@ export class HarmonyScene {
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    const material = new THREE.PointsMaterial({ color: '#8d93a1', size: 1.1, transparent: true, opacity: 0.55, depthWrite: false });
+    const dot = document.createElement('canvas');
+    dot.width = dot.height = 32;
+    const g = dot.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(16, 16, 14, 0, Math.PI * 2);
+    g.fill();
+    const material = new THREE.PointsMaterial({
+      color: '#8d93a1', size: 0.8, map: new THREE.CanvasTexture(dot), alphaTest: 0.5, transparent: true, opacity: 0.45, depthWrite: false,
+    });
     this.scene.add(new THREE.Points(geometry, material));
   }
 
@@ -268,7 +277,7 @@ export class HarmonyScene {
     this.setScale(index);
     this.updateHighlight();
     if (changed) this.onSelect(index >= 0 ? this.graph.nodes[index] : null, index);
-    if (index >= 0) this.flyTo(this.positionOf(index), this.graph.nodes[index].kind === 'hub' ? 75 : 28);
+    if (index >= 0) this.flyTo(this.positionOf(index), this.graph.nodes[index].kind === 'hub' ? 80 : 34);
     else if (!fromClick && changed) this.onHover(null);
   }
 
