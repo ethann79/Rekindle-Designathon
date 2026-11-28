@@ -8,7 +8,7 @@ import { drawLabel } from './textures.js';
 import { hasPhoto, nodeArt } from './artwork.js';
 import { placement, slotOf } from './collection.js';
 import { hashString, mulberry32 } from './random.js';
-import { focusLayout } from './layout.js';
+import { focusLayout, GLOBE_RADIUS } from './layout.js';
 import { COLORS } from './theme.js';
 
 const BG = COLORS.bg; // fog and dimmed strings fade towards this (matches the page background)
@@ -17,8 +17,9 @@ const INK = COLORS.ink;
 const STRING_BLENDING = COLORS.glow ? THREE.AdditiveBlending : THREE.NormalBlending;
 const CARD = 4.6; // card size for an idea with no tags
 const TAG_GROWTH = 0.9; // each tag (up to 3) makes a card a bit bigger
-const SUB = 12; // curve points per step along a string
+const SUB = 20; // curve points per step along a string
 const HOME_DIST = 125;
+const WEB_AXIS = new THREE.Vector3(.24, 1, .12).normalize();
 const WEB_TURN_RATE = Math.PI / 45; // four degrees per second
 const MIN_DIST = 10;
 const MAX_DIST = 480;
@@ -127,8 +128,7 @@ export class AnimusScene {
       const h = Math.max(1, this.container.clientHeight);
       renderer.setSize(w, h);
       this.camera.aspect = w / h;
-      this.group.scale.x = Math.max(.58, (w / h) / 1.6);
-      this.cards?.forEach((_, i) => this.setScale(i));
+      this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.PI * 25 / 180) / Math.min(1, w / h)));
       this.camera.updateProjectionMatrix();
     };
     this.resizeObserver = new ResizeObserver(resize);
@@ -147,7 +147,7 @@ export class AnimusScene {
     texture.anisotropy = 4;
     const pose = placement[slotOf(idea)];
     const material = new THREE.SpriteMaterial({
-      map: texture, transparent: true, alphaTest: 0.025, fog: false,
+      map: texture, transparent: true, alphaTest: 0.025,
       rotation: -THREE.MathUtils.degToRad(pose?.[5] || 0),
     });
     const card = new THREE.Sprite(material);
@@ -171,7 +171,7 @@ export class AnimusScene {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(0), 3));
-    this.curves = [];
+    this.links = [];
     this.lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: STRING_OPACITY, depthWrite: false, blending: STRING_BLENDING }));
     this.lines.frustumCulled = false;
     this.group.add(this.lines);
@@ -446,7 +446,7 @@ export class AnimusScene {
   // ---------- strings ----------
 
   segmentCount(string) {
-    return string === this.query ? string.members.length : Math.max(0, string.members.length - 1) * SUB;
+    return (string === this.query ? string.members.length : Math.max(0, string.members.length - 1)) * SUB;
   }
 
   rebuildLines() {
@@ -457,29 +457,40 @@ export class AnimusScene {
     geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(segments * 6), 3));
     this.lines.geometry.dispose();
     this.lines.geometry = geometry;
-    // Curves share the live positions of the cards they connect.
-    this.curves = this.lineStrings.filter(s => s !== this.query && s.members.length > 1).map(s =>
-      new THREE.CatmullRomCurve3(s.members.map(i => this.cards[i].position))
-    );
+    this.links = [];
+    for (const string of this.lineStrings) {
+      const hub = string === this.query;
+      for (let j = hub ? 0 : 1; j < string.members.length; j++) {
+        const start = hub ? this.queryLabel.position : this.cards[string.members[j - 1]].position;
+        this.links.push({ start, end: this.cards[string.members[j]].position, hub });
+      }
+    }
   }
 
   writeLines() {
     const arr = this.lines.geometry.attributes.position.array;
-    let o = 0;
-    if (this.query && this.lineStrings[0] === this.query) {
-      for (const index of this.query.members) {
-        this.queryLabel.position.toArray(arr, o);
-        this.cards[index].position.toArray(arr, o + 3);
-        o += 6;
-      }
-    }
-    const point = new THREE.Vector3();
-    for (const curve of this.curves) {
-      const steps = (curve.points.length - 1) * SUB;
-      curve.getPoint(0, point);
-      for (let k = 1; k <= steps; k++, o += 6) {
-        point.toArray(arr, o);
-        curve.getPoint(k / steps, point).toArray(arr, o + 3);
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), point = new THREE.Vector3();
+    const axis = new THREE.Vector3(), arc = new THREE.Quaternion();
+    let offset = 0;
+    for (const { start, end, hub } of this.links) {
+      const r0 = start.length(), r1 = end.length();
+      a.copy(start).normalize();
+      b.copy(end).normalize();
+      arc.setFromUnitVectors(a, b);
+      axis.set(arc.x, arc.y, arc.z).normalize();
+      const angle = 2 * Math.acos(clamp(arc.w, -1, 1));
+      point.copy(start);
+      for (let k = 1; k <= SUB; k++, offset += 6) {
+        point.toArray(arr, offset);
+        const t = k / SUB;
+        if (hub) {
+          // Sweep outward from the search term to each match on its shell.
+          point.copy(end).applyAxisAngle(WEB_AXIS, .72 * (1 - t)).multiplyScalar(t);
+        } else {
+          // Follow the globe surface between floating endpoints.
+          point.copy(a).applyAxisAngle(axis, angle * t).multiplyScalar(r0 + (r1 - r0) * t);
+        }
+        point.toArray(arr, offset + 3);
       }
     }
     this.lines.geometry.attributes.position.needsUpdate = true;
@@ -595,9 +606,9 @@ export class AnimusScene {
     const s = (CARD + TAG_GROWTH * tags) * (index === this.hovered || index === this.selected ? 1.4 : 1);
     const pose = placement[slotOf(this.insights[index])];
     const factor = 2 * HOME_DIST * Math.tan(THREE.MathUtils.degToRad(25)) / 900;
-    const hover = index === this.hovered ? 1.035 : 1;
+    const scale = .76 * (index === this.hovered ? 1.035 : 1);
     const size = pose ? [pose[2] * factor, pose[3] * factor] : [s, s * .88];
-    this.cards[index].scale.set(size[0] * hover / this.group.scale.x, size[1] * hover, 1);
+    this.cards[index].scale.set(size[0] * scale, size[1] * scale, 1);
   }
 
   pick() {
@@ -650,7 +661,7 @@ export class AnimusScene {
     if (Math.abs(yaw) + Math.abs(pitch) > 1e-7) this.rotateAbout(this.target, yaw, pitch);
     if (!this.reducedMotion.matches && !this.pointers.size && !this.keys.size) {
       const resume = clamp((now - this.lastActive) / 1000, 0, 1);
-      this.group.rotateOnWorldAxis(Z_AXIS, WEB_TURN_RATE * dt * resume);
+      this.group.rotateOnWorldAxis(WEB_AXIS, WEB_TURN_RATE * dt * resume);
     }
   }
 
@@ -730,8 +741,9 @@ export class AnimusScene {
     this.camera.position.set(this.target.x, this.target.y, this.target.z + this.dist);
     this.camera.lookAt(this.target);
     this.camera.updateMatrixWorld();
-    this.scene.fog.near = this.dist * 0.85;
-    this.scene.fog.far = this.dist + 300;
+    const radius = this.query ? this.queryRadius : GLOBE_RADIUS;
+    this.scene.fog.near = this.dist - radius * .15;
+    this.scene.fog.far = this.dist + radius * 1.9;
     this.floatCards(now / 1000);
     this.scene.updateMatrixWorld();
 

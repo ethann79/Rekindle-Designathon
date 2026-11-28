@@ -4,7 +4,7 @@
 // When the sample data changes (seed.version), saved work moves onto the new sample and keeps only the
 // ideas the artist added themselves.
 
-import { cloudLayout, placeNewIdea } from './layout.js';
+import { cloudLayout, onGlobe, placeNewIdea } from './layout.js';
 import { hashString } from './random.js';
 
 export const TYPES = ['sketch', 'photo', 'palette', 'note', 'quote', 'voice'];
@@ -191,9 +191,12 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
         assign.set(d.id, [...new Set(keys.filter((k) => typeof k === 'string' && tagMap.has(k)))]);
       });
       const savedPos = data.positions && typeof data.positions === 'object' ? data.positions : {};
+      const samplePositions = new Map(seed.ideas.map(d => [d.id, d.position]));
       positions = new Map();
       ideas.forEach((d) => {
-        if (validPosition(savedPos[d.id])) positions.set(d.id, savedPos[d.id]);
+        const sample = samplePositions.get(d.id);
+        if (validPosition(sample)) positions.set(d.id, sample);
+        else if (validPosition(savedPos[d.id])) positions.set(d.id, onGlobe(savedPos[d.id]));
       });
       ideas.forEach((d) => {
         if (!positions.has(d.id)) positions.set(d.id, positionFor(d.id));

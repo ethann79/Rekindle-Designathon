@@ -1,3 +1,5 @@
+import { GLOBE_RADIUS, spherePoint } from './layout.js';
+
 // Resting positions from the Figma spatial collection in its 1440 × 900 viewport.
 // Each row gives the left, top, width, height, depth, tilt, and opacity of one idea.
 const collage = [
@@ -141,11 +143,9 @@ const memories = memoryPlaces.flatMap(({ id: place, memories }) => memories.map(
 export const placement = [...collage, ...memories.map(memory => memory.pose)];
 const memorySlots = new Map(memories.map((memory, i) => [memory.id, collage.length + i]));
 
-// Where a pose sits in the 3D cloud, in world units.
-const worldUnit = 2 * 125 * Math.tan(25 * Math.PI / 180) / 900;
-export function worldPosition([x, y, w, h, z]) {
-  return [(x + w / 2 - 720) * worldUnit, (450 - y - h / 2) * worldUnit, z * 125 / 1800];
-}
+// Keep the original front-to-back order while wrapping the collection around a globe.
+const byDepth = [...placement].sort((a, b) => a[4] - b[4]);
+const positions = new Map(byDepth.map((pose, i) => [pose, spherePoint(i, byDepth.length, GLOBE_RADIUS)]));
 
 export const seed = {
   // Bump when the sample ideas change, so browsers with saved data pick up the new ones.
@@ -164,9 +164,9 @@ export const seed = {
       body: index < 32 ? '' : notes[index - 32],
       date: '2026-11-' + String(28 - Math.floor(index / 2)).padStart(2, '0'),
       tags: themes.filter((_, i) => threads[i].includes(index)),
-      position: worldPosition(pose),
+      position: positions.get(pose),
     })),
-    ...memories.map(({ pose, ...memory }) => ({ ...memory, position: worldPosition(pose) })),
+    ...memories.map(({ pose, ...memory }) => ({ ...memory, position: positions.get(pose) })),
   ],
 };
 

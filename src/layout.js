@@ -3,6 +3,22 @@
 
 import { mulberry32 } from './random.js';
 
+export const GLOBE_RADIUS = 46;
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+// Evenly spaced directions, with a partial turn between each depth slice.
+export function spherePoint(index, count, radius) {
+  const z = (2 * index + 1) / count - 1;
+  const ring = Math.sqrt(1 - z * z);
+  const angle = index * GOLDEN_ANGLE + 0.4;
+  return [Math.cos(angle) * ring * radius, Math.sin(angle) * ring * radius, z * radius];
+}
+
+export function onGlobe(position) {
+  const length = Math.hypot(...position);
+  return length ? position.map(v => v * GLOBE_RADIUS / length) : [0, GLOBE_RADIUS, 0];
+}
+
 // "Cloud" view: ideas scattered through a sphere. On purpose this does NOT group ideas by tag.
 // A minimum gap keeps cards from overlapping (clean), and a very light pull along each tag's string
 // stops strings from always spanning the whole cloud, while it still looks messy.
@@ -70,15 +86,12 @@ export function cloudLayout(insights, { seed = 5, radius = 62, minGap = 13, pull
   return pos;
 }
 
-// Search view: the matching ideas (in string order) wind up a small sphere in the centre, oldest at the
-// bottom and newest at the top, so the string reads as a neat spiral. Everything else stays close, in a
-// loose shell just outside the group, in the same direction from the centre it was before.
-// Returns positions plus the group's radius and the shell's outer radius (used to frame the camera).
+// Arrange matches on a small sphere around the search term. Other ideas move to a loose
+// outer shell, keeping their original directions. The radii are used to frame the camera.
 export function focusLayout(base, members, { spacing = 12.5, gap = 9, depth = 0.45, minGap = 10, iterations = 40 } = {}) {
   const n = members.length;
   const radius = Math.max(7, (spacing * Math.sqrt(n)) / 2.6);
   const inner = radius + gap;
-  const turns = Math.max(1, n / 4.5);
   const inGroup = new Set(members);
   const others = [];
 
@@ -120,11 +133,7 @@ export function focusLayout(base, members, { spacing = 12.5, gap = 9, depth = 0.
   }
 
   members.forEach((k, j) => {
-    const t = n === 1 ? 0.5 : j / (n - 1);
-    const y = (2 * t - 1) * 0.85;
-    const ring = Math.sqrt(1 - y * y);
-    const angle = t * turns * Math.PI * 2;
-    pos[k] = [Math.cos(angle) * ring * radius, y * radius, Math.sin(angle) * ring * radius];
+    pos[k] = spherePoint(j, n, radius);
   });
 
   let outer = inner;
@@ -134,7 +143,7 @@ export function focusLayout(base, members, { spacing = 12.5, gap = 9, depth = 0.
 
 // Where a newly added idea should float: somewhere with room around it, leaning towards ideas that share
 // its tags (so its strings stay short-ish), without regrouping anything that's already there.
-export function placeNewIdea(existing, mates, { seed = 1, radius = 58, minGap = 13, tries = 90 } = {}) {
+export function placeNewIdea(existing, mates, { seed = 1, radius = GLOBE_RADIUS, minGap = 13, tries = 90 } = {}) {
   const rand = mulberry32(seed);
   let target = null;
   if (mates.length) {
@@ -152,7 +161,8 @@ export function placeNewIdea(existing, mates, { seed = 1, radius = 58, minGap = 
       y = rand() * 2 - 1;
       z = rand() * 2 - 1;
     } while (x * x + y * y + z * z > 1);
-    const p = [x * radius, y * radius, z * radius];
+    const scale = radius / (Math.hypot(x, y, z) || 1);
+    const p = [x * scale, y * scale, z * scale];
     let nearest = Infinity;
     for (const q of existing) nearest = Math.min(nearest, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]));
     const room = Math.min(nearest, minGap * 1.5); // enough room matters, extra room doesn't

@@ -1,5 +1,5 @@
 import { createStore, today } from './store.js';
-import { placement, seed, slotOf, worldPosition } from './collection.js';
+import { seed, slotOf } from './collection.js';
 import { hasPhoto, preview } from './artwork.js';
 import { AnimusScene } from './scene.js';
 
@@ -270,11 +270,7 @@ $('#open-history').onclick = () => {
 function sync() {
   const ideas = store.ideas();
   const indices = new Map(ideas.map((idea, i) => [idea.id, i]));
-  const positions = ideas.map(idea => {
-    const pose = placement[slotOf(idea)];
-    return pose ? worldPosition(pose) : store.positionOf(idea.id);
-  });
-  scene.setIdeas(ideas, positions);
+  scene.setIdeas(ideas, ideas.map(idea => store.positionOf(idea.id)));
   scene.setStrings(store.strings().map(tag => ({ ...tag, members: tag.ids.map(id => indices.get(id)) })));
   $('#known-places').replaceChildren(...store.places().map(place => new Option(place.name)));
   if (activeFilter) applyFilter(activeFilter, { keepCamera: true });
