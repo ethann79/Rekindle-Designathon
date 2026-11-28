@@ -7,6 +7,9 @@ function loadImage(url) {
   if (!images.has(url)) {
     images.set(url, new Promise((resolve, reject) => {
       const image = new Image();
+      // Lets canvases use images served from another origin (some hosts redirect large files),
+      // otherwise WebGL refuses the "tainted" canvas and the card stays blank.
+      image.crossOrigin = 'anonymous';
       image.onload = () => resolve(image);
       image.onerror = reject;
       image.src = url;
