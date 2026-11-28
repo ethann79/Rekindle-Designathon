@@ -3,7 +3,7 @@
 import { TAGS, TAG_PALETTE, PLACES, INSIGHTS } from './data.js';
 import { createStore } from './store.js';
 import { cloudLayout } from './layout.js';
-import { PointcloudScene } from './scene.js';
+import { AnimusScene } from './scene.js';
 import { createUI } from './ui.js';
 import { createGalaxy } from './galaxy.js';
 import { THEME, COLORS, GALAXY_OPTIONS } from './theme.js';
@@ -67,7 +67,7 @@ const ui = createUI({
   onRecenter: () => scene.recenter(),
 });
 
-scene = new PointcloudScene(document.getElementById('stage'), {
+scene = new AnimusScene(document.getElementById('stage'), {
   insights: INSIGHTS,
   basePos,
   onHover: ui.hover,
@@ -84,4 +84,4 @@ store.subscribe(() => {
 });
 
 // Handy for poking at things from the browser console.
-window.pointcloud = { scene, store, galaxy, search: (kind, key) => applySearch({ kind, key }) };
+window.animus = { scene, store, galaxy, search: (kind, key) => applySearch({ kind, key }) };

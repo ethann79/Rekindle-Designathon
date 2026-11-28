@@ -103,6 +103,7 @@ export function createUI({ insights, places, store, onSearch, onClearSearch, onS
       active.hidden = true;
       active.innerHTML = '';
     } else {
+      active.style.setProperty('--c', result.color);
       active.innerHTML = `
         <span class="dot${result.kind === 'place' ? ' place' : ''}" style="--c:${esc(result.color)}"></span>
         <span><strong>${esc(result.label)}</strong> · ${result.kind === 'tag' ? 'tag' : 'place'} · ${plural(result.members.length, 'idea')}</span>
@@ -123,7 +124,7 @@ export function createUI({ insights, places, store, onSearch, onClearSearch, onS
     const pressed = (kind, key) => String(!!search && search.kind === kind && search.key === key);
     tagList.innerHTML = tags.length
       ? tags.map((t) => `
-          <li><button type="button" class="row${lit.has(t.key) ? ' lit' : ''}" data-kind="tag" data-key="${esc(t.key)}" aria-pressed="${pressed('tag', t.key)}">
+          <li><button type="button" class="row${lit.has(t.key) ? ' lit' : ''}" style="--c:${esc(t.color)}" data-kind="tag" data-key="${esc(t.key)}" aria-pressed="${pressed('tag', t.key)}">
             <span class="dot" style="--c:${esc(t.color)}"></span><span class="row-name">${esc(t.name)}</span><span class="count">${t.count}</span>
           </button></li>`).join('')
       : '<li class="empty">No tags yet. Open an idea to add one.</li>';

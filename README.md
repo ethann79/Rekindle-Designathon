@@ -1,4 +1,4 @@
-# Pointcloud (Rekindle Designathon)
+# Animus (Rekindle Designathon)
 
 A 3D prototype of an idea archive for **illustrators, visual artists and writers**. Every captured idea (sketch, photo, colour study, piece of writing, quote, voice note) is a card floating in a point cloud.
 
@@ -56,7 +56,7 @@ src/galaxy.js     Galaxy starfield background (React Bits port, no React needed)
 src/theme.js      dark / light switch, scene colours and Galaxy settings
 ```
 
-`window.pointcloud` exposes `{ scene, store, search(kind, key) }` in the browser console for debugging, e.g. `pointcloud.search('tag', 'grandma')`.
+`window.animus` exposes `{ scene, store, galaxy, search(kind, key) }` in the browser console for debugging, e.g. `animus.search('tag', 'grandma')`.
 
 ## Adding or changing data
 
@@ -65,7 +65,7 @@ Add ideas to `INSIGHTS` in `src/data.js`. Each one needs an `id`, `type`, `title
 ## Next steps for whoever picks this up
 
 - [ ] **Capture flow**: a "+" button and a quick-capture sheet (photo / sketch upload / text, then tags) that adds a card live.
-- [ ] **Real media**: replace `drawThumb` in `src/textures.js` with real images (keep them square).
+- [ ] **Real media**: replace `drawThumb` in `src/textures.js` with real images (keep them square). For scanned sketches or photos of handwriting, use `inkOnNight(image)` from the same file: the paper drops out and the marks become light ink on a dark card, so uploads blend into the starfield. Typed writing can reuse the `note` card style (light text on a dark card).
 - [ ] **Time search**: reform by date range ("everything from last winter").
 - [ ] **Rename / recolour / merge tags** from the tag list.
 - [ ] **Resurfacing**: an "On this spot" or "One year ago" card that reforms around an old idea.

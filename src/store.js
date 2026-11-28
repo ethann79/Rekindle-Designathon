@@ -8,14 +8,17 @@ export const keyOf = (name) => cleanName(name).toLocaleLowerCase();
 function browserStorage() {
   try {
     const storage = globalThis.localStorage;
-    storage.getItem('pointcloud-check');
+    storage.getItem('animus-check');
     return storage;
   } catch {
     return null; // blocked (private mode, sandboxed frame) or not a browser
   }
 }
 
-export function createStore({ tags, insights, palette, storageKey = 'pointcloud.tags.v1', storage = browserStorage() }) {
+// Saved tag edits from before the app was renamed are picked up once and moved to the new key.
+const OLD_KEYS = ['pointcloud.tags.v1'];
+
+export function createStore({ tags, insights, palette, storageKey = 'animus.tags.v1', storage = browserStorage() }) {
   const dateOf = new Map(insights.map((d) => [d.id, d.date]));
   const listeners = new Set();
   let tagMap = new Map(); // key -> { key, name, color }
@@ -54,7 +57,9 @@ export function createStore({ tags, insights, palette, storageKey = 'pointcloud.
   function load() {
     if (!storage) return false;
     try {
-      const data = JSON.parse(storage.getItem(storageKey) || 'null');
+      let raw = storage.getItem(storageKey);
+      if (raw === null) raw = OLD_KEYS.map((k) => storage.getItem(k)).find((v) => v !== null) ?? null;
+      const data = JSON.parse(raw || 'null');
       if (!data || data.v !== 1 || !Array.isArray(data.tags) || !data.assign || typeof data.assign !== 'object') return false;
       tagMap = new Map();
       assign = new Map();
@@ -136,6 +141,7 @@ export function createStore({ tags, insights, palette, storageKey = 'pointcloud.
     reset() {
       try {
         storage?.removeItem(storageKey);
+      OLD_KEYS.forEach((k) => storage?.removeItem(k));
       } catch {
         // ignore
       }

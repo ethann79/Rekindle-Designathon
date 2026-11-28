@@ -1,4 +1,4 @@
-// The 3D point cloud. Every idea is a card floating in a sphere, and ideas that share a tag are tied
+// Animus's 3D cloud. Every idea is a card floating in a sphere, and ideas that share a tag are tied
 // together by a coloured string (oldest to newest). Searching a tag or a place "reforms" the cloud: the
 // matching ideas gather in the centre on one string, and everything else sits in a dimmed shell around it.
 // Scroll or drag to rotate, pinch or Ctrl/Cmd + scroll to zoom.
@@ -10,7 +10,8 @@ import { COLORS } from './theme.js';
 
 const BG = COLORS.bg; // fog and dimmed strings fade towards this (matches the page background)
 const INK = COLORS.ink;
-const DARK_TEXT = '#16171b'; // text on light-coloured labels
+// On the dark starfield, strings add light (like the stars); on paper they're drawn normally.
+const STRING_BLENDING = COLORS.glow ? THREE.AdditiveBlending : THREE.NormalBlending;
 const CARD = 4.6; // card size for an idea with no tags
 const TAG_GROWTH = 0.9; // each tag (up to 3) makes a card a bit bigger
 const SUB = 12; // curve points per step along a string
@@ -22,12 +23,6 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-
-function textColorOn(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  const luminance = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  return luminance > 150 ? DARK_TEXT : '#ffffff';
-}
 
 // Labels keep the same on-screen size at any distance (sizeAttenuation off).
 // height is roughly the fraction of the screen height the label takes up.
@@ -48,7 +43,7 @@ function disposeSprite(sprite) {
   sprite.material.dispose();
 }
 
-export class PointcloudScene {
+export class AnimusScene {
   // insights: the data; basePos: cloudLayout() result (one [x, y, z] per insight)
   constructor(container, { insights, basePos, onHover = () => {}, onSelect = () => {}, onEscape = () => {} }) {
     this.container = container;
@@ -152,12 +147,12 @@ export class PointcloudScene {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(0), 3));
-    this.lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: STRING_OPACITY, depthWrite: false }));
+    this.lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: STRING_OPACITY, depthWrite: false, blending: STRING_BLENDING }));
     this.lines.frustumCulled = false;
     this.group.add(this.lines);
 
     // One thicker string (a tube) for the search result.
-    this.tube = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.9 }));
+    this.tube = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.9, depthWrite: false, blending: STRING_BLENDING }));
     this.tube.frustumCulled = false;
     this.tube.visible = false;
     this.tube.renderOrder = 2;
@@ -329,7 +324,7 @@ export class PointcloudScene {
     if (this.query) {
       const n = this.query.members.length;
       const text = `${this.query.label} · ${n} idea${n === 1 ? '' : 's'}`;
-      this.queryLabel = labelSprite(text, 0.032, { color: textColorOn(this.query.color), background: this.query.color });
+      this.queryLabel = labelSprite(text, 0.034, { dot: this.query.color, border: this.query.color });
       this.queryLabel.position.set(0, this.queryRadius + 9, 0);
       this.group.add(this.queryLabel);
     }
@@ -432,7 +427,7 @@ export class PointcloudScene {
       const id = `${s.key}|${s.name}|${s.color}`;
       wanted.add(id);
       if (!this.tagLabels.has(id)) {
-        const label = labelSprite(s.name, 0.026, { color: textColorOn(s.color), background: s.color, px: 40 });
+        const label = labelSprite(s.name, 0.028, { dot: s.color, border: s.color, px: 40 });
         this.group.add(label);
         this.tagLabels.set(id, label);
       }
@@ -495,7 +490,7 @@ export class PointcloudScene {
     // so the search group stays readable even with the rest of the cloud right around it.
     this.cards.forEach((card, i) => {
       const on = !lit || lit.has(i);
-      card.material.opacity = on ? 1 : this.query ? 0.45 : 0.16;
+      card.material.opacity = on ? 1 : this.query ? 0.5 : 0.16;
       card.material.depthWrite = on;
       card.renderOrder = lit && on ? 1 : 0;
     });

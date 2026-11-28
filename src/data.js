@@ -1,4 +1,4 @@
-// Sample data for the Pointcloud prototype: one bilingual illustrator and writer in Toronto,
+// Sample data for the Animus prototype: one bilingual illustrator and writer in Toronto,
 // working on a zine and short stories, capturing ideas over ~2 years.
 //
 // Tags are made by the artist, never by AI. An idea can have any number of tags, or none.
