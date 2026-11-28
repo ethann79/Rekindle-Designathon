@@ -16,11 +16,14 @@ const HOME = {
 const HUB_GEOMETRY = new THREE.SphereGeometry(1, 32, 16);
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
+// Labels keep the same on-screen size at any distance (sizeAttenuation off).
+// height is roughly the fraction of the screen height the label takes up.
 function labelSprite(text, height, options) {
   const canvas = drawLabel(text, options);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, sizeAttenuation: false });
+  const sprite = new THREE.Sprite(material);
   sprite.scale.set((height * canvas.width) / canvas.height, height, 1);
   sprite.renderOrder = 10;
   return sprite;
@@ -114,7 +117,7 @@ export class HarmonyScene {
         // Big ideas are spheres sized by how many insights connect to them.
         obj = new THREE.Mesh(HUB_GEOMETRY, new THREE.MeshBasicMaterial({ color: node.color, transparent: true }));
         obj.userData.radius = 1.6 + Math.sqrt(node.degree) * 0.9;
-        obj.userData.label = labelSprite(node.data.name, 4.6, { background: 'rgba(255, 255, 255, 0.85)' });
+        obj.userData.label = labelSprite(node.data.name, 0.03, { background: 'rgba(255, 255, 255, 0.85)' });
         this.scene.add(obj.userData.label);
       }
       obj.userData.index = index;
@@ -156,7 +159,7 @@ export class HarmonyScene {
     list.forEach((place) => {
       const [x, z] = anchors.get(place.id);
       pillars.push(x, bottom - 6, z, x, top + 4, z);
-      const label = labelSprite(place.name, 5, { background: 'rgba(255, 255, 255, 0.9)' });
+      const label = labelSprite(place.name, 0.03, { background: 'rgba(255, 255, 255, 0.9)' });
       label.position.set(x, bottom - 12, z);
       group.add(label);
     });
@@ -177,7 +180,7 @@ export class HarmonyScene {
 
     const fmt = (t) => new Date(t).toLocaleDateString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' });
     [[t0, bottom], [t1, top]].forEach(([t, y]) => {
-      const label = labelSprite(fmt(t), 4, { color: '#5b5f6b', background: 'rgba(244, 244, 241, 0.9)' });
+      const label = labelSprite(fmt(t), 0.026, { color: '#5b5f6b', background: 'rgba(244, 244, 241, 0.9)' });
       label.position.set(0, y, 0);
       group.add(label);
     });
