@@ -2,7 +2,7 @@
 //   'dark'  = glowing Particles behind the cloud; panels and idea cards are dark so they sit inside it (default)
 //   'light' = the Particles drawn as ink on paper
 // The CSS colours for each theme live in style.css under :root and :root[data-theme="light"].
-export const THEME = 'dark';
+export const THEME = 'light';
 
 const THEMES = {
   dark: {
@@ -16,7 +16,7 @@ const THEMES = {
     label: { bg: 'rgba(6, 7, 12, 0.84)', text: '#eef0f5' },
   },
   light: {
-    bg: '#f4f4f1',
+    bg: '#faf9f6',
     ink: '#16171b',
     place: '#16171b',
     dust: '#8d93a1',

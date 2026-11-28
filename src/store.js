@@ -46,6 +46,7 @@ function cleanIdea(raw, placeIds) {
     id: typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 80) : newId('idea'),
     type: TYPES.includes(raw.type) ? raw.type : 'note',
     title,
+    caption: cleanLine(raw.caption, 120),
     body: cleanBlock(raw.body, 2000),
     place: placeIds.has(raw.place) ? raw.place : '',
     date,

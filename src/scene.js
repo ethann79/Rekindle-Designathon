@@ -4,7 +4,9 @@
 // Scroll or drag to rotate, pinch or Ctrl/Cmd + scroll to zoom.
 
 import * as THREE from 'three';
-import { drawThumb, drawLabel, mediaColor } from './textures.js';
+import { drawLabel } from './textures.js';
+import { nodeArt } from './artwork.js';
+import { placement, slotOf } from './collection.js';
 import { focusLayout } from './layout.js';
 import { COLORS } from './theme.js';
 
@@ -18,7 +20,8 @@ const SUB = 12; // curve points per step along a string
 const HOME_DIST = 125;
 const MIN_DIST = 10;
 const MAX_DIST = 480;
-const STRING_OPACITY = 0.7;
+const STRING_OPACITY = 0.34;
+const FOCUSED_STRING_OPACITY = 0.72;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -92,7 +95,7 @@ export class AnimusScene {
     this.initRenderer();
     this.initCards();
     this.initStrings();
-    this.initDust();
+    this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     this.initEvents();
     this.applyPositions();
     this.refreshStyles();
@@ -122,6 +125,8 @@ export class AnimusScene {
       const h = Math.max(1, this.container.clientHeight);
       renderer.setSize(w, h);
       this.camera.aspect = w / h;
+      this.group.scale.x = Math.max(.58, (w / h) / 1.6);
+      this.cards?.forEach((_, i) => this.setScale(i));
       this.camera.updateProjectionMatrix();
     };
     this.resizeObserver = new ResizeObserver(resize);
@@ -135,12 +140,15 @@ export class AnimusScene {
   }
 
   makeCard(idea) {
-    const texture = new THREE.CanvasTexture(drawThumb(idea, mediaColor(idea.id), 256, () => {
-      texture.needsUpdate = true; // the uploaded image has loaded
-    }));
+    const texture = new THREE.CanvasTexture(nodeArt(idea, () => { texture.needsUpdate = true; }));
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
-    const card = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+    const pose = placement[slotOf(idea)];
+    const material = new THREE.SpriteMaterial({
+      map: texture, transparent: true, alphaTest: 0.025, fog: false,
+      rotation: -THREE.MathUtils.degToRad(pose?.[5] || 0),
+    });
+    const card = new THREE.Sprite(material);
     this.group.add(card);
     return card;
   }
@@ -160,39 +168,6 @@ export class AnimusScene {
     this.lines.frustumCulled = false;
     this.group.add(this.lines);
 
-    // One thicker string (a tube) for the search result.
-    this.tube = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.9, depthWrite: false, blending: STRING_BLENDING }));
-    this.tube.frustumCulled = false;
-    this.tube.visible = false;
-    this.tube.renderOrder = 2;
-    this.group.add(this.tube);
-  }
-
-  initDust() {
-    // Faint points around the cloud so rotating and zooming have depth.
-    const count = 1600;
-    const arr = new Float32Array(count * 3);
-    for (let k = 0; k < count; k++) {
-      const r = 80 + Math.random() * 320;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      arr[k * 3] = r * Math.sin(phi) * Math.cos(theta);
-      arr[k * 3 + 1] = r * Math.cos(phi);
-      arr[k * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-    }
-    const dot = document.createElement('canvas');
-    dot.width = dot.height = 32;
-    const g = dot.getContext('2d');
-    g.fillStyle = '#ffffff';
-    g.beginPath();
-    g.arc(16, 16, 14, 0, Math.PI * 2);
-    g.fill();
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    const material = new THREE.PointsMaterial({
-      color: COLORS.dust, size: 0.9, map: new THREE.CanvasTexture(dot), alphaTest: 0.5, transparent: true, opacity: COLORS.dustOpacity, depthWrite: false,
-    });
-    this.group.add(new THREE.Points(geometry, material));
   }
 
   initEvents() {
@@ -275,7 +250,7 @@ export class AnimusScene {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
 
     window.addEventListener('keydown', (e) => {
-      if (e.target?.closest?.('input, textarea, select')) return;
+      if (document.querySelector('dialog[open]') || e.target?.closest?.('input, textarea, select')) return;
       const key = e.key.toLowerCase();
       if (key === 'escape') this.escape();
       else if (key === '+' || key === '=') this.zoomBy(0.8);
@@ -363,7 +338,7 @@ export class AnimusScene {
     this.tagsByIndex = this.insights.map(() => []);
     tagStrings.forEach((s) => s.members.forEach((i) => this.tagsByIndex[i].push(s.key)));
     if (this.preview && !tagStrings.some((s) => s.key === this.preview)) this.preview = null;
-    this.syncTagLabels();
+
     if (!this.query) {
       this.lineStrings = tagStrings;
       this.rebuildLines();
@@ -389,9 +364,8 @@ export class AnimusScene {
     this.to = layout.pos;
     this.morph = { t: 0, dur: 1.3, fade: true };
 
-    this.lineStrings = this.query ? [] : this.tagStrings;
+    this.lineStrings = this.query ? [this.query] : this.tagStrings;
     this.rebuildLines();
-    this.tube.material.color.set(this.query ? this.query.color : INK);
 
     if (this.queryLabel) disposeSprite(this.queryLabel);
     this.queryLabel = null;
@@ -422,7 +396,7 @@ export class AnimusScene {
     this.setScale(index);
     this.refreshStyles();
     if (previous !== index) this.onSelect(this.insights[index], index);
-    this.flyToCard(index);
+
   }
 
   clearSelection(recenter = false) {
@@ -486,15 +460,6 @@ export class AnimusScene {
     this.lines.geometry.attributes.position.needsUpdate = true;
   }
 
-  writeTube() {
-    const members = this.query?.members || [];
-    this.tube.visible = members.length >= 2;
-    if (!this.tube.visible) return;
-    const geometry = new THREE.TubeGeometry(this.curveThrough(members), (members.length - 1) * SUB, 0.3, 6, false);
-    this.tube.geometry.dispose();
-    this.tube.geometry = geometry;
-  }
-
   syncTagLabels() {
     const wanted = new Set();
     for (const s of this.tagStrings) {
@@ -528,11 +493,9 @@ export class AnimusScene {
     if (!this.morph) this.from = this.cur.slice();
 
     // Strings fade in as the cloud settles into its new shape.
-    this.lines.material.opacity = STRING_OPACITY * fadeK;
-    this.tube.material.opacity = 0.9 * fadeK;
+    this.lines.material.opacity = (this.query ? FOCUSED_STRING_OPACITY : STRING_OPACITY) * fadeK;
     if (this.queryLabel) this.queryLabel.material.opacity = fadeK;
     this.writeLines();
-    this.writeTube();
     for (const s of this.tagStrings) {
       if (!s.label || !s.members.length) continue;
       const i = s.members[0];
@@ -565,7 +528,7 @@ export class AnimusScene {
     // so the search group stays readable even with the rest of the cloud right around it.
     this.cards.forEach((card, i) => {
       const on = !lit || lit.has(i);
-      card.material.opacity = on ? 1 : this.query ? 0.5 : 0.16;
+      card.material.opacity = on ? (placement[slotOf(this.insights[i])]?.[6] ?? 1) : 0.2;
       card.material.depthWrite = on;
       card.renderOrder = lit && on ? 1 : 0;
     });
@@ -591,7 +554,11 @@ export class AnimusScene {
     if (index < 0) return;
     const tags = Math.min(3, this.tagsByIndex[index].length);
     const s = (CARD + TAG_GROWTH * tags) * (index === this.hovered || index === this.selected ? 1.4 : 1);
-    this.cards[index].scale.set(s, s, 1);
+    const pose = placement[slotOf(this.insights[index])];
+    const factor = 2 * HOME_DIST * Math.tan(THREE.MathUtils.degToRad(25)) / 900;
+    const hover = index === this.hovered ? 1.035 : 1;
+    const size = pose ? [pose[2] * factor, pose[3] * factor] : [s, s * .88];
+    this.cards[index].scale.set(size[0] * hover / this.group.scale.x, size[1] * hover, 1);
   }
 
   pick() {
@@ -642,7 +609,7 @@ export class AnimusScene {
     this.spin.yaw -= yaw;
     this.spin.pitch -= pitch;
     // A slow drift when nobody has touched anything for a while.
-    if (this.selected < 0 && !this.pointers.size && now - this.lastActive > 6000) yaw += 0.05 * dt;
+    // Movement at rest is confined to the individual floating ideas.
     if (Math.abs(yaw) + Math.abs(pitch) > 1e-7) this.rotateAbout(this.target, yaw, pitch);
   }
 
@@ -707,7 +674,7 @@ export class AnimusScene {
     const dt = Math.min(0.05, this.clock.getDelta());
 
     if (this.morph) {
-      this.morph.t = Math.min(1, this.morph.t + dt / this.morph.dur);
+      this.morph.t = this.reducedMotion.matches ? 1 : Math.min(1, this.morph.t + dt / this.morph.dur);
       const done = this.morph.t >= 1;
       if (done) this.morph = null;
       this.applyPositions();
@@ -724,6 +691,13 @@ export class AnimusScene {
     this.camera.updateMatrixWorld();
     this.scene.fog.near = this.dist * 0.85;
     this.scene.fog.far = this.dist + 300;
+    const drift = this.reducedMotion.matches ? 0 : (1 - Math.cos(now * Math.PI / 4000)) * .5;
+    for (const [i, card] of this.cards.entries()) {
+      const slot = slotOf(this.insights[i]);
+      if (![0, 3, 6, 8, 9, 12].includes(slot)) continue;
+      card.position.y = this.cur[i * 3 + 1] + drift * (slot % 2 ? -.25 : .38);
+      card.position.z = this.cur[i * 3 + 2] + drift * (slot % 2 ? .55 : -.62);
+    }
     this.scene.updateMatrixWorld();
 
     this.updateHover();
