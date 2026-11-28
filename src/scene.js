@@ -11,7 +11,7 @@ const SUGGESTED = '#a9adb8';
 const CARD = 6; // insight card size in world units
 const HOME = {
   ideas: { pos: [0, 35, 180], target: [0, 0, 0] },
-  places: { pos: [0, 62, 190], target: [0, -6, 0] },
+  places: { pos: [0, 52, 200], target: [0, -14, 0] },
 };
 const HUB_GEOMETRY = new THREE.SphereGeometry(1, 32, 16);
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
