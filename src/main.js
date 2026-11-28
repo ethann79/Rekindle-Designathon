@@ -173,7 +173,6 @@ function sync() {
   });
   scene.setIdeas(ideas, positions);
   scene.setStrings(store.strings().map(tag => ({ ...tag, members: tag.ids.map(id => indices.get(id)) })));
-  $('#count').textContent = ideas.length + ' ideas';
   $('#known-places').replaceChildren(...store.places().map(place => new Option(place.name)));
   if (activeFilter) applyFilter(activeFilter, { keepCamera: true });
 }
@@ -309,7 +308,6 @@ $('#search-open').onclick = () => openSearch();
 $('#search-open').addEventListener('animationend', event => {
   if (event.animationName === 'search-intro') launcher.classList.remove('intro');
 });
-launcher.classList.add('intro');
 $('#clear-filter').onclick = () => applyFilter(null);
 query.oninput = renderSearch;
 query.onkeydown = event => {

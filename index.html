@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf9f6">
-  <title>Animus — Your collection</title>
+  <title>Animus</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
@@ -12,13 +12,12 @@
 </head>
 <body>
   <main id="stage" aria-label="Your spatial collection"></main>
-  <header class="identity"><h1>animus</h1><p>Your collection</p></header>
-  <div class="launcher">
+  <header class="identity"><h1>animus</h1></header>
+  <div class="launcher intro">
     <button id="search-open" class="search-field" aria-label="Search your ideas" aria-haspopup="dialog" aria-controls="spotlight" aria-keyshortcuts="Meta+K Control+K"><img src="assets/icons/search.svg" alt=""><span>Search your ideas…</span><kbd>⌘ K</kbd></button>
     <button id="clear-filter" hidden>Clear search</button>
     <nav id="quick" aria-label="Browse collection"></nav>
   </div>
-  <footer><p>Scroll to wander · select an idea to open</p><p id="count"></p></footer>
   <button id="add-open" class="primary"><img src="assets/icons/plus.svg" alt="">Add idea</button>
   <div id="tip" hidden></div>
   <div id="notice" role="status"></div>
