@@ -377,7 +377,7 @@ export class PointcloudScene {
   // Back to an upright view of the whole cloud, or of the search result.
   recenter(dur = 1.1) {
     // In a search, sit just outside the shell so the group fills the middle and the rest frames it.
-    const dist = this.query ? clamp(this.queryOuter + 35, 40, HOME_DIST) : HOME_DIST;
+    const dist = this.query ? clamp(this.queryOuter + 45, 40, HOME_DIST) : HOME_DIST;
     this.startFlight({ quat: new THREE.Quaternion(), groupPos: new THREE.Vector3(), target: new THREE.Vector3(), dist, dur });
   }
 
