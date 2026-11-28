@@ -95,4 +95,4 @@ store.subscribe(({ saved }) => {
 });
 
 // Handy for poking at things from the browser console.
-window.animus = { scene, store, particles, search: (kind, key) => applySearch({ kind, key }) };
+window.animus = { scene, store, particles, search: (kind, key) => applySearch(kind ? { kind, key } : null) };
