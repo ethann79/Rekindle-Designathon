@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Harmony · insight map</title>
+  <title>Pointcloud</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap">
@@ -20,24 +20,30 @@
   <script type="module" src="src/main.js"></script>
 </head>
 <body>
-  <div id="stage" aria-label="3D map of captured insights"></div>
+  <div id="stage" aria-label="3D cloud of captured ideas"></div>
 
   <header class="bar">
-    <span class="brand">Harmony</span>
-    <div class="modes" role="group" aria-label="Layout">
-      <button type="button" data-mode="ideas" aria-pressed="true">Ideas</button>
-      <button type="button" data-mode="places" aria-pressed="false">Places × time</button>
+    <span class="brand">Pointcloud</span>
+    <div class="search" role="search">
+      <input id="search" type="search" placeholder="Search a tag or place" autocomplete="off" spellcheck="false"
+        role="combobox" aria-label="Search a tag or place" aria-controls="suggest" aria-expanded="false" aria-autocomplete="list">
+      <ul id="suggest" class="suggest card" role="listbox" hidden></ul>
+    </div>
+    <div id="active-search" class="active-search" aria-live="polite" hidden></div>
+    <div class="view-controls">
+      <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+      <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+      <button type="button" data-recenter>Recenter</button>
     </div>
   </header>
 
   <aside class="legend card">
-    <h2>Big ideas</h2>
-    <ul id="legend-list"></ul>
-    <p class="note">
-      <span class="sw sw-cluster"></span>belongs to
-      <span class="sw sw-linked"></span>you linked
-      <span class="sw sw-suggested"></span>suggested
-    </p>
+    <h2>Tags</h2>
+    <ul id="tag-list" class="rows"></ul>
+    <h2>Places</h2>
+    <ul id="place-list" class="rows"></ul>
+    <p class="note">Strings tie together ideas that share a tag, oldest to newest. Click a tag or place to gather it in the centre.</p>
+    <button type="button" id="reset-tags" class="text-button">Reset demo tags</button>
   </aside>
 
   <aside id="panel" class="panel card" hidden>
@@ -45,7 +51,8 @@
     <div id="panel-body"></div>
   </aside>
 
+  <datalist id="tag-options"></datalist>
   <div id="tip" class="tip" hidden></div>
-  <p class="hint">Drag to orbit · Right-drag to pan · Scroll to zoom · WASD / QE to fly · Click a card</p>
+  <p class="hint">Scroll or drag to rotate · Pinch or Ctrl/⌘ + scroll to zoom · Click an idea · Esc to go back</p>
 </body>
 </html>

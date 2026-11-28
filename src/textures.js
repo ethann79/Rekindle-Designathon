@@ -1,10 +1,14 @@
-// Canvas drawings used as textures: placeholder thumbnails for insights, and text labels.
-// When real captures exist, replace drawThumb with the photo / video frame / waveform image (keep it square).
+// Canvas drawings used as textures: placeholder thumbnails for ideas, and text labels.
+// When real captures exist, replace drawThumb with the actual image (keep it square).
 
 import { mulberry32, hashString } from './random.js';
 
 export const FONT = '"Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 const INK = '#16171b';
+
+// Placeholder thumbnails get a colour from the idea's id, so it never hints at a tag.
+const MEDIA_COLORS = ['#2f6fed', '#e0457b', '#17a398', '#f08a24', '#c9a200', '#7b4ae2', '#2e9e5b', '#d6452f'];
+export const mediaColor = (id) => MEDIA_COLORS[hashString(id) % MEDIA_COLORS.length];
 
 function mix(hexA, hexB, t) {
   const a = parseInt(hexA.slice(1), 16);
@@ -99,6 +103,15 @@ const PAINTERS = {
       g.stroke();
     }
   },
+  palette(g, d, color, rand) {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 128, 128);
+    const hue = rand() * 360;
+    for (let k = 0; k < 5; k++) {
+      g.fillStyle = `hsl(${(hue + k * 22) % 360}, ${50 + rand() * 30}%, ${30 + k * 11}%)`;
+      g.fillRect(12 + k * 21, 14, 19, 100);
+    }
+  },
   video(g, d, color, rand) {
     g.fillStyle = '#17181c';
     g.fillRect(0, 0, 128, 128);
@@ -123,9 +136,9 @@ export function drawThumb(insight, color, size = 128) {
   g.scale(size / 128, size / 128);
   const paint = PAINTERS[insight.type] || PAINTERS.note;
   paint(g, insight, color, mulberry32(hashString(insight.id)));
-  g.lineWidth = 6;
-  g.strokeStyle = color;
-  g.strokeRect(3, 3, 122, 122);
+  g.lineWidth = 2;
+  g.strokeStyle = 'rgba(22, 23, 27, 0.16)';
+  g.strokeRect(1, 1, 126, 126);
   return canvas;
 }
 

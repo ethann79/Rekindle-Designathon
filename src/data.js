@@ -1,22 +1,36 @@
-// Sample data for the Harmony prototype: one bilingual songwriter's captures over ~2 years.
-// Swap this file for real captures later. Each insight needs:
+// Sample data for the Pointcloud prototype: one bilingual illustrator and writer in Toronto,
+// working on a zine and short stories, capturing ideas over ~2 years.
+//
+// Tags are made by the artist, never by AI. An idea can have any number of tags, or none.
+// Ideas that share a tag get tied together by a "string", threaded in the order they were captured.
+//
+// Each insight needs:
 //   id       unique string
-//   cluster  id of the big idea / inspiration direction it belongs to (CLUSTERS)
-//   type     voice | photo | quote | note | sketch | video  (decides the thumbnail drawing)
+//   type     sketch | photo | palette | note | quote | voice  (decides the placeholder thumbnail)
 //   title    short label shown on hover
 //   place    id from PLACES (where it was captured)
 //   date     'YYYY-MM-DD'
-//   feeling  one word; insights with the same feeling get "suggested" links across big ideas
+//   feeling  one word
+//   tags     tag names the artist gave it (any text; new names become new tags)
 //   body     optional longer text for the detail panel
-//   lang     'en' or 'zh' (the language it was captured in)
+//   lang     'en' or 'zh' (the language it was written in)
 
-export const CLUSTERS = [
-  { id: 'transit', name: 'Night transit', color: '#2f6fed' },
-  { id: 'home', name: 'Home in two languages', color: '#e0457b' },
-  { id: 'winter', name: 'Winter light', color: '#17a398' },
-  { id: 'hands', name: 'Hands & making', color: '#f08a24' },
-  { id: 'renao', name: 'Crowds & noise (热闹)', color: '#c9a200' },
-  { id: 'letters', name: 'Unsent letters', color: '#7b4ae2' },
+// Colours handed out to tags, in order. New tags take the next unused one.
+export const TAG_PALETTE = [
+  '#2f6fed', '#e0457b', '#17a398', '#f08a24', '#c9a200',
+  '#7b4ae2', '#2e9e5b', '#d6452f', '#3a9bd5', '#b5559c',
+];
+
+export const TAGS = [
+  { name: 'night rides', color: '#2f6fed' },
+  { name: 'grandma', color: '#e0457b' },
+  { name: 'winter light', color: '#17a398' },
+  { name: 'hands', color: '#f08a24' },
+  { name: '热闹', color: '#c9a200' },
+  { name: 'unsent letters', color: '#7b4ae2' },
+  { name: 'zine no. 2', color: '#2e9e5b' },
+  { name: 'mandarin', color: '#d6452f' },
+  { name: 'colour studies', color: '#3a9bd5' },
 ];
 
 export const PLACES = [
@@ -25,92 +39,70 @@ export const PLACES = [
   { id: 'cafe', name: 'Kensington café' },
   { id: 'kitchen', name: "Grandma's kitchen" },
   { id: 'park', name: 'Trinity Bellwoods' },
-  { id: 'practice', name: 'Practice room' },
+  { id: 'library', name: 'Reference Library' },
 ];
 
-const i = (id, cluster, type, title, place, date, feeling, body = '', lang = 'en') =>
-  ({ id, cluster, type, title, place, date, feeling, body, lang });
+const i = (id, type, title, place, date, feeling, tags, body = '', lang = 'en') =>
+  ({ id, type, title, place, date, feeling, tags, body, lang });
 
 export const INSIGHTS = [
-  // Night transit
-  i('bell', 'transit', 'voice', 'Hum: 3am streetcar bell', 'streetcar', '2026-02-11', 'restless', 'Melody idea. The bell lands on the off-beat.'),
-  i('fog-window', 'transit', 'photo', 'Fogged window on Queen St', 'streetcar', '2025-11-03', 'calm'),
-  i('small-goodbye', 'transit', 'quote', '"Every stop is a small goodbye."', 'streetcar', '2026-03-20', 'bittersweet', 'Wrote this on my hand between stops.'),
-  i('chorus-pages', 'transit', 'note', 'Chorus: lights pass like pages turning', 'desk', '2026-02-12', 'restless', 'lights pass like pages turning / nobody here is going home'),
-  i('rain-tracks', 'transit', 'video', 'Tracks in the rain, 12s', 'streetcar', '2025-10-18', 'calm'),
-  i('route-staff', 'transit', 'sketch', 'Night route drawn as a music staff', 'desk', '2026-04-02', 'electric', 'Each stop is a note on the bar.'),
-  i('doors', 'transit', 'voice', 'Field recording: doors closing', 'streetcar', '2026-01-09', 'calm'),
-  i('last-train', 'transit', 'note', '末班车 (last train)', 'desk', '2026-05-14', 'bittersweet', 'Title idea. 末班车 sounds softer than "last train".', 'zh'),
-  i('driver', 'transit', 'photo', "Driver's reflection", 'streetcar', '2026-06-21', 'tender'),
+  i('riders', 'sketch', 'Gesture sketches of late-night riders', 'streetcar', '2025-11-03', 'calm', ['night rides']),
+  i('fog-window', 'photo', 'Fogged window on Queen St', 'streetcar', '2025-11-04', 'calm', ['night rides', 'colour studies']),
+  i('small-goodbye', 'quote', '"Every stop is a small goodbye."', 'streetcar', '2026-03-20', 'bittersweet', ['night rides', 'zine no. 2'], "Overheard, or did I write it? Either way it's the zine's opening line."),
+  i('sodium', 'palette', 'Sodium-lamp orange and streetcar red', 'streetcar', '2026-01-09', 'electric', ['night rides', 'colour studies']),
+  i('route-spine', 'sketch', 'The 501 route drawn as a spine', 'desk', '2026-04-02', 'restless', ['night rides', 'zine no. 2'], "Each stop becomes a vertebra. Could be the zine's centre spread."),
+  i('driver', 'photo', "Driver's reflection in the windshield", 'streetcar', '2026-06-21', 'tender', ['night rides']),
+  i('last-train', 'note', '末班车 (last train)', 'desk', '2026-05-14', 'bittersweet', ['night rides', 'mandarin'], 'Title for a short story. 末班车 sounds softer than "last train".', 'zh'),
+  i('rain-tracks', 'photo', 'Tracks in the rain', 'streetcar', '2025-10-18', 'calm', []),
+  i('warm-seat', 'note', 'Poem draft: the seat still warm', 'streetcar', '2026-02-11', 'tender', ['night rides'], 'someone was just here / the seat still warm / like a sentence left open'),
 
-  // Home in two languages
-  i('counting', 'home', 'voice', 'Grandma counting dumplings in Mandarin', 'kitchen', '2025-02-09', 'tender', '', 'zh'),
-  i('only-chinese', 'home', 'note', 'Words I only know in Chinese', 'desk', '2025-03-01', 'homesick', '热闹, 乡愁, 缘分. None of them translate cleanly.'),
-  i('steam', 'home', 'photo', 'Steam on the kitchen window', 'kitchen', '2025-12-24', 'tender'),
-  i('chifan', 'home', 'quote', '"你吃饭了吗?" is how she says I love you', 'kitchen', '2026-01-28', 'tender', '', 'zh'),
-  i('half-half', 'home', 'voice', 'Verse sketch, half English half Mandarin', 'practice', '2026-02-02', 'bittersweet'),
-  i('rhyme-map', 'home', 'sketch', 'Two-language rhyme map', 'desk', '2026-02-03', 'electric'),
-  i('switch', 'home', 'note', 'Bridge: switch languages when the feeling switches', 'practice', '2026-03-11', 'restless'),
-  i('recipe-card', 'home', 'photo', 'Her handwriting on a recipe card', 'kitchen', '2026-04-05', 'homesick'),
-  i('mahjong', 'home', 'video', 'Mahjong tiles, 20s', 'kitchen', '2026-01-29', 'electric'),
+  i('counting', 'voice', 'Grandma counting dumplings in Mandarin', 'kitchen', '2025-02-09', 'tender', ['grandma', 'mandarin'], 'Voice note to transcribe for the story.', 'zh'),
+  i('only-chinese', 'note', 'Words I only know in Chinese', 'desk', '2025-03-01', 'homesick', ['mandarin', 'zine no. 2'], '热闹, 乡愁, 缘分. None of them translate cleanly. A glossary page for the zine?'),
+  i('steam', 'photo', 'Steam on the kitchen window', 'kitchen', '2025-12-24', 'tender', ['grandma', 'colour studies']),
+  i('chifan', 'quote', '"你吃饭了吗?" is how she says I love you', 'kitchen', '2026-01-28', 'tender', ['grandma', 'mandarin'], '', 'zh'),
+  i('apron', 'sketch', "Grandma's apron, three ways", 'kitchen', '2026-01-29', 'tender', ['grandma', 'hands']),
+  i('recipe-card', 'photo', 'Her handwriting on a recipe card', 'kitchen', '2026-04-05', 'homesick', ['grandma', 'unsent letters']),
+  i('mahjong', 'sketch', 'Mahjong table from above', 'kitchen', '2026-01-30', 'electric', ['grandma', '热闹']),
+  i('jade', 'palette', 'Jade bracelet greens', 'kitchen', '2026-02-02', 'calm', ['grandma', 'colour studies']),
+  i('two-voices', 'note', 'Story structure: switch language when the feeling switches', 'library', '2026-03-11', 'restless', ['mandarin', 'zine no. 2']),
 
-  // Winter light
-  i('snowbank', 'winter', 'photo', '4:30pm sun on the snowbank', 'park', '2025-12-15', 'calm'),
-  i('dflat', 'winter', 'voice', 'Hum: slow piano in D flat', 'desk', '2025-12-16', 'calm'),
-  i('colour-notes', 'winter', 'note', 'Blue at 5pm, orange at the streetlights', 'park', '2026-01-07', 'bittersweet', 'Nothing in between. That gap is the song.'),
-  i('light-leaves', 'winter', 'quote', '"The light leaves before you do."', 'desk', '2026-01-08', 'bittersweet'),
-  i('ice', 'winter', 'video', 'Ice cracking on the pond', 'park', '2026-02-14', 'calm'),
-  i('white-cover', 'winter', 'sketch', 'Album cover thumbnail, white on white', 'cafe', '2026-02-20', 'calm'),
-  i('breath', 'winter', 'photo', 'Breath in the cold', 'park', '2026-02-21', 'tender'),
-  i('snow-tempo', 'winter', 'voice', 'Crunch of snow, tempo about 72', 'park', '2026-01-19', 'calm'),
-  i('dongzhi', 'winter', 'note', '冬至 (winter solstice)', 'kitchen', '2025-12-21', 'homesick', 'Longest night. We eat tangyuan. A song about waiting for the light.', 'zh'),
+  i('snowbank', 'photo', '4:30pm sun on the snowbank', 'park', '2025-12-15', 'calm', ['winter light', 'colour studies']),
+  i('blue-hour', 'palette', 'Blue hour, five swatches', 'park', '2025-12-16', 'calm', ['winter light', 'colour studies']),
+  i('colour-notes', 'note', 'Blue at 5pm, orange at the streetlights', 'park', '2026-01-07', 'bittersweet', ['winter light'], 'Nothing in between. That gap is the whole illustration.'),
+  i('light-leaves', 'quote', '"The light leaves before you do."', 'desk', '2026-01-08', 'bittersweet', ['winter light', 'zine no. 2']),
+  i('ice-map', 'photo', 'Ice on the pond, cracked like a map', 'park', '2026-02-14', 'calm', []),
+  i('white-cover', 'sketch', 'Cover idea: white ink on white paper', 'cafe', '2026-02-20', 'calm', ['winter light', 'zine no. 2']),
+  i('breath', 'sketch', 'Breath in the cold, ink wash', 'park', '2026-02-21', 'tender', ['winter light']),
+  i('scarf', 'photo', 'Red scarf against a grey sky', 'park', '2026-01-19', 'calm', ['winter light', 'colour studies']),
+  i('dongzhi', 'note', '冬至 (winter solstice)', 'kitchen', '2025-12-21', 'homesick', ['winter light', 'grandma', 'mandarin'], 'Longest night. We eat tangyuan. A comic about waiting for the light.', 'zh'),
 
-  // Hands & making
-  i('folding', 'hands', 'video', 'Folding dumplings, hands close up', 'kitchen', '2026-01-28', 'tender'),
-  i('smells-right', 'hands', 'note', 'Until it smells right', 'kitchen', '2026-01-30', 'tender', 'She never measures. A lyric about knowing without numbers.'),
-  i('muted-riff', 'hands', 'voice', 'Guitar riff, muted strings', 'practice', '2026-03-03', 'electric'),
-  i('callus', 'hands', 'photo', 'Callus on my fingertip', 'practice', '2026-03-04', 'restless'),
-  i('chopping', 'hands', 'sketch', 'Rhythm of chopping, written as notation', 'kitchen', '2026-02-01', 'electric'),
-  i('hands-remember', 'hands', 'quote', '"Your hands remember before you do."', 'practice', '2026-04-12', 'calm'),
-  i('paint-table', 'hands', 'photo', 'Paint on the café table', 'cafe', '2026-05-02', 'electric'),
-  i('clap', 'hands', 'voice', 'Clapping pattern for the bridge', 'practice', '2026-05-09', 'electric'),
-  i('tools', 'hands', 'note', 'Instruments for the EP', 'desk', '2026-06-01', 'restless', 'Old Casio, kitchen pots, the streetcar bell.'),
+  i('folding', 'photo', 'Folding dumplings, hands close up', 'kitchen', '2026-01-28', 'tender', ['hands', 'grandma']),
+  i('smells-right', 'note', 'Until it smells right', 'kitchen', '2026-01-30', 'tender', ['hands', 'grandma'], 'She never measures. A story about knowing without numbers.'),
+  i('hand-studies', 'sketch', '30 hand studies in one sitting', 'library', '2026-03-03', 'restless', ['hands']),
+  i('ink-fingers', 'photo', 'Ink on my fingertips', 'desk', '2026-03-04', 'restless', ['hands']),
+  i('two-hands', 'sketch', 'Old hands, young hands: hers and mine', 'kitchen', '2026-02-01', 'tender', ['hands', 'grandma']),
+  i('hands-remember', 'quote', '"Your hands remember before you do."', 'library', '2026-04-12', 'calm', []),
+  i('gouache', 'photo', 'Gouache spills on the café table', 'cafe', '2026-05-02', 'electric', ['colour studies']),
+  i('linocut', 'sketch', 'Linocut test: hands holding a bowl', 'desk', '2026-05-09', 'electric', ['hands', 'zine no. 2']),
+  i('materials', 'note', 'Materials for the zine', 'desk', '2026-06-01', 'restless', ['zine no. 2'], 'Risograph pink and teal, kraft paper, one fold.'),
 
-  // Crowds & noise
-  i('market', 'renao', 'voice', 'Kensington Market on a Saturday', 'cafe', '2026-06-13', 'electric'),
-  i('renao-word', 'renao', 'note', '热闹 (rènao)', 'desk', '2026-06-14', 'electric', 'The warm noise of too many people. The chorus should feel like this.', 'zh'),
-  i('night-market', 'renao', 'photo', 'Crowd at the night market', 'cafe', '2026-07-04', 'electric'),
-  i('drummer', 'renao', 'video', 'Street drummer, 30s', 'cafe', '2026-07-05', 'electric'),
-  i('loud-gentle', 'renao', 'quote', '"Loud can still be gentle."', 'cafe', '2026-07-11', 'tender'),
-  i('twelve-voices', 'renao', 'sketch', 'Layering 12 voices, diagram', 'practice', '2026-07-20', 'restless'),
-  i('lanterns', 'renao', 'photo', 'Lanterns at Mid-Autumn', 'kitchen', '2025-10-06', 'homesick'),
-  i('dinner-noise', 'renao', 'voice', 'Family dinner, everyone talking at once', 'kitchen', '2025-10-06', 'tender'),
-  i('one-voice', 'renao', 'note', 'Arrangement: let the crowd in one voice at a time', 'practice', '2026-08-02', 'restless'),
+  i('market', 'sketch', 'Kensington Market on a Saturday, crowd thumbnails', 'cafe', '2026-06-13', 'electric', ['热闹']),
+  i('renao-word', 'note', '热闹 (rènao)', 'desk', '2026-06-14', 'electric', ['热闹', 'mandarin'], 'The warm noise of too many people. The spread should feel like this.', 'zh'),
+  i('night-market', 'photo', 'Crowd at the night market', 'cafe', '2026-07-04', 'electric', ['热闹', 'colour studies']),
+  i('busker', 'sketch', 'Street drummer, quick gesture', 'cafe', '2026-07-05', 'electric', ['热闹']),
+  i('loud-gentle', 'quote', '"Loud can still be gentle."', 'cafe', '2026-07-11', 'tender', []),
+  i('forty-faces', 'sketch', 'Spread layout: 40 faces, one empty chair', 'library', '2026-07-20', 'restless', ['热闹', 'zine no. 2']),
+  i('lanterns', 'photo', 'Lanterns at Mid-Autumn', 'kitchen', '2025-10-06', 'homesick', ['热闹', 'grandma', 'colour studies']),
+  i('dinner-noise', 'voice', 'Family dinner, everyone talking at once', 'kitchen', '2025-10-06', 'tender', ['热闹', 'grandma']),
+  i('overheard', 'note', 'Overheard lines from the café', 'cafe', '2026-08-02', 'restless', ['热闹'], 'Collected eight good lines today. Two might become dialogue.'),
 
-  // Unsent letters
-  i('to-twelve', 'letters', 'note', 'Letter to my 12-year-old self', 'desk', '2026-08-19', 'bittersweet'),
-  i('voicemail', 'letters', 'voice', 'Voicemail I never sent', 'desk', '2026-09-02', 'bittersweet'),
-  i('kept-number', 'letters', 'quote', '"I kept your number, not your voice."', 'streetcar', '2026-09-10', 'bittersweet'),
-  i('envelope', 'letters', 'photo', 'Envelope with no stamp', 'desk', '2026-09-11', 'homesick'),
-  i('her-s', 'letters', 'sketch', 'Handwriting study: her "s" and mine', 'desk', '2026-09-25', 'tender'),
-  i('to-grandma', 'letters', 'note', '给外婆 (to grandma)', 'desk', '2026-10-03', 'homesick', 'A letter in the Chinese I have, not the Chinese I wish I had.', 'zh'),
-  i('leaves', 'letters', 'video', 'Leaves on the path, 8s', 'park', '2026-10-20', 'calm'),
-  i('lullaby', 'letters', 'voice', 'Hum: the lullaby she used to sing', 'kitchen', '2026-10-21', 'tender'),
-  i('outro', 'letters', 'note', 'Outro: end on the streetcar bell', 'practice', '2026-11-12', 'bittersweet'),
-];
-
-// Links the artist made by hand ("this reminds me of that").
-export const LINKS = [
-  ['outro', 'bell'],
-  ['tools', 'bell'],
-  ['smells-right', 'folding'],
-  ['renao-word', 'only-chinese'],
-  ['dongzhi', 'counting'],
-  ['to-grandma', 'recipe-card'],
-  ['her-s', 'recipe-card'],
-  ['lullaby', 'counting'],
-  ['chopping', 'clap'],
-  ['last-train', 'kept-number'],
-  ['white-cover', 'snowbank'],
-  ['dinner-noise', 'mahjong'],
+  i('to-twelve', 'note', 'Letter to my 12-year-old self', 'desk', '2026-08-19', 'bittersweet', ['unsent letters']),
+  i('read-aloud', 'voice', 'Voice note: reading a letter out loud', 'desk', '2026-09-02', 'bittersweet', ['unsent letters']),
+  i('kept-number', 'quote', '"I kept your number, not your voice."', 'streetcar', '2026-09-10', 'bittersweet', ['unsent letters', 'zine no. 2']),
+  i('envelope', 'photo', 'Envelope with no stamp', 'desk', '2026-09-11', 'homesick', ['unsent letters']),
+  i('her-s', 'sketch', 'Handwriting study: her "s" and mine', 'library', '2026-09-25', 'tender', ['unsent letters', 'grandma']),
+  i('to-grandma', 'note', '给外婆 (to grandma)', 'desk', '2026-10-03', 'homesick', ['unsent letters', 'grandma', 'mandarin'], 'A letter in the Chinese I have, not the Chinese I wish I had.', 'zh'),
+  i('red-leaves', 'photo', 'Leaves on the path, almost red', 'park', '2026-10-20', 'calm', ['colour studies']),
+  i('lullaby', 'voice', 'Voice note: the lullaby she used to sing', 'kitchen', '2026-10-21', 'tender', ['grandma']),
+  i('last-page', 'note', 'Last page: end on the streetcar bell', 'library', '2026-11-12', 'bittersweet', ['zine no. 2', 'unsent letters']),
 ];
