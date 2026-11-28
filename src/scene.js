@@ -1,6 +1,6 @@
 // The 3D point cloud. Every idea is a card floating in a sphere, and ideas that share a tag are tied
 // together by a coloured string (oldest to newest). Searching a tag or a place "reforms" the cloud: the
-// matching ideas gather in the centre on one string, and everything else moves out to a loose shell.
+// matching ideas gather in the centre on one string, and everything else sits in a dimmed shell around it.
 // Scroll or drag to rotate, pinch or Ctrl/Cmd + scroll to zoom.
 
 import * as THREE from 'three';
@@ -64,6 +64,9 @@ export class PointcloudScene {
 
     this.query = null; // { kind, key, label, color, members } while a search is active
     this.queryRadius = 0;
+    this.queryOuter = 0;
+    this.baseOuter = Math.max(...basePos.map((p) => Math.hypot(p[0], p[1], p[2])));
+    this.lit = null; // ideas currently highlighted (null = everything)
     this.tagStrings = [];
     this.lineStrings = [];
     this.tagsByIndex = insights.map(() => []);
@@ -154,6 +157,7 @@ export class PointcloudScene {
     this.tube = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.9 }));
     this.tube.frustumCulled = false;
     this.tube.visible = false;
+    this.tube.renderOrder = 2;
     this.group.add(this.tube);
   }
 
@@ -306,8 +310,9 @@ export class PointcloudScene {
       this.clearSelection(false);
     }
 
-    const layout = this.query ? focusLayout(this.base, this.query.members) : { pos: this.base, radius: 0 };
+    const layout = this.query ? focusLayout(this.base, this.query.members) : { pos: this.base, radius: 0, outer: 0 };
     this.queryRadius = layout.radius;
+    this.queryOuter = layout.outer;
     this.from = this.cur.slice();
     this.to = layout.pos;
     this.morph = { t: 0, dur: 1.3 };
@@ -371,7 +376,8 @@ export class PointcloudScene {
 
   // Back to an upright view of the whole cloud, or of the search result.
   recenter(dur = 1.1) {
-    const dist = this.query ? clamp(this.queryRadius * 3.6 + 22, 40, HOME_DIST) : HOME_DIST;
+    // In a search, sit just outside the shell so the group fills the middle and the rest frames it.
+    const dist = this.query ? clamp(this.queryOuter + 35, 40, HOME_DIST) : HOME_DIST;
     this.startFlight({ quat: new THREE.Quaternion(), groupPos: new THREE.Vector3(), target: new THREE.Vector3(), dist, dur });
   }
 
@@ -481,8 +487,14 @@ export class PointcloudScene {
       });
     }
     if (lit && this.selected >= 0) lit.add(this.selected);
+    this.lit = lit;
+    // Highlighted cards are drawn after (on top of) dimmed ones, and dimmed cards don't block them,
+    // so the search group stays readable even with the rest of the cloud right around it.
     this.cards.forEach((card, i) => {
-      card.material.opacity = !lit || lit.has(i) ? 1 : this.query ? 0.32 : 0.16;
+      const on = !lit || lit.has(i);
+      card.material.opacity = on ? 1 : this.query ? 0.45 : 0.16;
+      card.material.depthWrite = on;
+      card.renderOrder = lit && on ? 1 : 0;
     });
 
     const colors = this.lines.geometry.attributes.color.array;
@@ -512,6 +524,11 @@ export class PointcloudScene {
   pick() {
     if (!this.mouseInside) return -1;
     this.raycaster.setFromCamera(this.mouse, this.camera);
+    // Highlighted cards are drawn on top, so they win the click even if a dimmed card is in front.
+    if (this.lit) {
+      const litHit = this.raycaster.intersectObjects([...this.lit].map((i) => this.cards[i]), false)[0];
+      if (litHit) return litHit.object.userData.index;
+    }
     const hit = this.raycaster.intersectObjects(this.cards, false)[0];
     return hit ? hit.object.userData.index : -1;
   }
@@ -593,8 +610,11 @@ export class PointcloudScene {
       if (this.query) turn.setFromAxisAngle(Y_AXIS, -Math.atan2(v.x, v.z));
       else turn.setFromUnitVectors(v.clone().normalize(), Z_AXIS);
     }
+    // Stop just outside the cloud so no other card sits between the camera and this one.
+    const outer = this.query ? this.queryOuter : this.baseOuter;
+    const dist = Math.max(34, outer + 18 - v.length());
     const end = v.applyQuaternion(turn).add(centre);
-    this.startFlight({ quat: turn.clone().multiply(this.group.quaternion), target: end, dist: 34, dur: 0.9 });
+    this.startFlight({ quat: turn.clone().multiply(this.group.quaternion), target: end, dist, dur: 0.9 });
   }
 
   advanceFlight(dt) {

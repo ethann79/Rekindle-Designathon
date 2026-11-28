@@ -4,7 +4,7 @@ A 3D prototype of an idea archive for **illustrators, visual artists and writers
 
 - **You group ideas, not AI.** Ideas are grouped only by tags the artist makes. Nothing is clustered or linked automatically.
 - **Strings show what's connected.** Ideas that share a tag are tied together by a coloured string, oldest to newest. The cloud is loosely arranged so these strings stay readable, but it is deliberately not sorted into neat groups. You can explore it without searching.
-- **Search to reform.** Search (or click) a tag or a place. The cloud reforms: everything with that tag, or captured at that place, gathers in the centre on a single string, spiralling from oldest (bottom) to newest (top). The camera zooms in on it. Everything else moves out to a loose shell, and you can zoom out to see it.
+- **Search to reform.** Search (or click) a tag or a place. The cloud reforms: everything with that tag, or captured at that place, gathers in the centre on a single string, spiralling from oldest (bottom) to newest (top). The camera zooms in on it. Everything else stays right around it, dimmed, so you still see the rest of the cloud.
 
 The data is sample content for one bilingual illustrator and writer in Toronto (`src/data.js`).
 

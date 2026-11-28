@@ -71,20 +71,54 @@ export function cloudLayout(insights, { seed = 5, radius = 62, minGap = 13, pull
 }
 
 // Search view: the matching ideas (in string order) wind up a small sphere in the centre, oldest at the
-// bottom and newest at the top, so the string reads as a neat spiral. Everything else moves out to a loose
-// shell in the same direction it was before, far enough that it never blocks the camera.
-export function focusLayout(base, members, { spacing = 12.5, shell = 150 } = {}) {
+// bottom and newest at the top, so the string reads as a neat spiral. Everything else stays close, in a
+// loose shell just outside the group, in the same direction from the centre it was before.
+// Returns positions plus the group's radius and the shell's outer radius (used to frame the camera).
+export function focusLayout(base, members, { spacing = 12.5, gap = 9, depth = 0.45, minGap = 10, iterations = 40 } = {}) {
   const n = members.length;
   const radius = Math.max(7, (spacing * Math.sqrt(n)) / 2.6);
+  const inner = radius + gap;
   const turns = Math.max(1, n / 4.5);
   const inGroup = new Set(members);
+  const others = [];
+
   const pos = base.map((p, k) => {
     if (inGroup.has(k)) return null;
+    others.push(k);
     const len = Math.hypot(p[0], p[1], p[2]);
-    if (len < 1e-6) return [0, 0, shell];
-    const scale = (shell + len * 0.8) / len;
-    return [p[0] * scale, p[1] * scale, p[2] * scale];
+    const dir = len < 1e-6 ? [0, 0, 1] : [p[0] / len, p[1] / len, p[2] / len];
+    const r = inner + len * depth;
+    return [dir[0] * r, dir[1] * r, dir[2] * r];
   });
+
+  // Squeezing the cloud inwards can stack cards, so spread the shell out again, never into the group.
+  for (let it = 0; it < iterations; it++) {
+    for (let a = 0; a < others.length; a++) {
+      for (let b = a + 1; b < others.length; b++) {
+        const p = pos[others[a]];
+        const q = pos[others[b]];
+        let dx = q[0] - p[0];
+        let dy = q[1] - p[1];
+        let dz = q[2] - p[2];
+        let d = Math.hypot(dx, dy, dz);
+        if (d >= minGap) continue;
+        if (d < 1e-6) {
+          dx = 1; dy = 0; dz = 0; d = 1;
+        }
+        const f = (minGap - d) / d / 2;
+        p[0] -= dx * f; p[1] -= dy * f; p[2] -= dz * f;
+        q[0] += dx * f; q[1] += dy * f; q[2] += dz * f;
+      }
+    }
+    for (const k of others) {
+      const p = pos[k];
+      const r = Math.hypot(p[0], p[1], p[2]);
+      if (r < inner) {
+        p[0] *= inner / r; p[1] *= inner / r; p[2] *= inner / r;
+      }
+    }
+  }
+
   members.forEach((k, j) => {
     const t = n === 1 ? 0.5 : j / (n - 1);
     const y = (2 * t - 1) * 0.85;
@@ -92,5 +126,8 @@ export function focusLayout(base, members, { spacing = 12.5, shell = 150 } = {})
     const angle = t * turns * Math.PI * 2;
     pos[k] = [Math.cos(angle) * ring * radius, y * radius, Math.sin(angle) * ring * radius];
   });
-  return { pos, radius };
+
+  let outer = inner;
+  for (const k of others) outer = Math.max(outer, Math.hypot(pos[k][0], pos[k][1], pos[k][2]));
+  return { pos, radius, outer };
 }
