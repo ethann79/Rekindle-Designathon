@@ -280,7 +280,7 @@ function renderTimeline() {
   timeTrack.style.setProperty('--t', timeFraction(current));
   // Dots for each day with ideas, except right next to the grip, where they'd crowd it.
   const span = Math.max(1, timeTrack.clientHeight - 12);
-  const nearGrip = date => Math.abs(timeFraction(date) - timeFraction(current)) * span < 7;
+  const nearGrip = date => Math.abs(timeFraction(date) - timeFraction(current)) * span < 10;
   $('#time-ticks').replaceChildren(...timeStops.slice(0, -1).filter(date => !nearGrip(date)).map(date => {
     const tick = document.createElement('i');
     tick.style.setProperty('--t', timeFraction(date));
