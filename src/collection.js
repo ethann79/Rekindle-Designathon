@@ -1,4 +1,4 @@
-import { GLOBE_RADIUS, cloudPoint } from './layout.js';
+import { GLOBE_RADIUS, cloudPoint, spreadOut } from './layout.js';
 
 // Resting positions from the Figma spatial collection in its 1440 × 900 viewport.
 // Each row gives the left, top, width, height, depth, tilt, and opacity of one idea.
@@ -145,7 +145,8 @@ const memorySlots = new Map(memories.map((memory, i) => [memory.id, collage.leng
 
 // Use the collage depths to distribute the collection through the cloud.
 const byDepth = [...placement].sort((a, b) => a[4] - b[4]);
-const positions = new Map(byDepth.map((pose, i) => [pose, cloudPoint(i, byDepth.length, GLOBE_RADIUS)]));
+const spread = spreadOut(byDepth.map((pose, i) => cloudPoint(i, byDepth.length, GLOBE_RADIUS)));
+const positions = new Map(byDepth.map((pose, i) => [pose, spread[i]]));
 
 export const seed = {
   // Bump when the sample ideas change, so browsers with saved data pick up the new ones.

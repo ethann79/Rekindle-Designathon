@@ -16,6 +16,32 @@ export function cloudPoint(index, count, radius, innerFraction = .2) {
   return [Math.cos(angle) * ring * r, Math.sin(angle) * ring * r, z * r];
 }
 
+// Nudges points apart until every pair is at least minGap apart (staying inside the globe). Spreading by
+// distance from the centre packs the middle much tighter than the edge, since there's less room there;
+// this gives the cards in the middle room to breathe while barely moving the rest.
+export function spreadOut(points, { minGap = 14, radius = GLOBE_RADIUS, iterations = 80 } = {}) {
+  const pos = points.map(p => p.slice());
+  for (let it = 0; it < iterations; it++) {
+    for (let a = 0; a < pos.length; a++) {
+      for (let b = a + 1; b < pos.length; b++) {
+        const dx = pos[b][0] - pos[a][0];
+        const dy = pos[b][1] - pos[a][1];
+        const dz = pos[b][2] - pos[a][2];
+        const d = Math.hypot(dx, dy, dz) || 1e-6;
+        if (d >= minGap) continue;
+        const f = (minGap - d) / d / 2;
+        pos[a][0] -= dx * f; pos[a][1] -= dy * f; pos[a][2] -= dz * f;
+        pos[b][0] += dx * f; pos[b][1] += dy * f; pos[b][2] += dz * f;
+      }
+    }
+    for (const p of pos) {
+      const r = Math.hypot(p[0], p[1], p[2]);
+      if (r > radius) for (let c = 0; c < 3; c++) p[c] *= radius / r;
+    }
+  }
+  return pos;
+}
+
 export function withinGlobe(position) {
   const length = Math.hypot(...position);
   return length > GLOBE_RADIUS ? position.map(v => v * GLOBE_RADIUS / length) : position;
@@ -148,7 +174,7 @@ export function focusLayout(base, members, { spacing = 12.5, gap = 9, depth = 0.
 // A small collection stays compact near the middle and grows outward as ideas are added, up to the globe.
 export const growingRadius = (count) => Math.min(GLOBE_RADIUS, 14 + 4.5 * Math.sqrt(count + 1));
 
-export function placeNewIdea(existing, mates, { seed = 1, radius = growingRadius(existing.length), minGap = 13, tries = 90 } = {}) {
+export function placeNewIdea(existing, mates, { seed = 1, radius = growingRadius(existing.length), minGap = 14, tries = 90 } = {}) {
   const rand = mulberry32(seed);
   let target = null;
   if (mates.length) {
