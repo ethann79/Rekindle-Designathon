@@ -80,11 +80,12 @@ body.in-past #add-open { opacity: 0; visibility: hidden; translate: 0 14px; }
 .time-end { color: var(--muted); font-size: 12px; font-weight: 500; line-height: 1; transition: color .2s; }
 body:not(.in-past) .time-end:first-child { color: var(--ink); } /* "Now" is where you are */
 #time-track { position: relative; flex: 1; width: 100%; cursor: pointer; touch-action: none; outline: none; }
-.time-rail { position: absolute; left: 50%; top: 9px; bottom: 9px; width: 6px; translate: -50% 0; border-radius: 3px; background: #dcd9d1; overflow: hidden; }
+.time-rail { position: absolute; left: 50%; top: 9px; bottom: 9px; width: 8px; translate: -50% 0; border-radius: 4px; background: #dcd9d1; overflow: hidden; }
 .time-fill { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--t, 1) * 100%); background: var(--accent); }
 #time-ticks { position: absolute; left: 50%; top: 9px; bottom: 9px; pointer-events: none; }
-#time-ticks i { position: absolute; left: 0; bottom: calc(var(--t) * 100%); width: 2px; height: 2px; translate: -50% 50%; border-radius: 50%; background: #a9a398; }
-#time-ticks i.past { background: #ffffffb3; }
+/* Days with ideas: small marks a shade darker than the track under them, so the track reads as solid. */
+#time-ticks i { position: absolute; left: 0; bottom: calc(var(--t) * 100%); width: 3px; height: 3px; translate: -50% 50%; border-radius: 50%; background: #c4bfb5; }
+#time-ticks i.past { background: #a9462f; }
 .time-thumb, #time-label { position: absolute; bottom: calc(9px + var(--t, 1) * (100% - 18px)); translate: 0 50%; }
 .time-thumb { left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: white; box-shadow: 0 1px 2px #30352f2e, 0 0 0 1px #30352f0d; transition: scale .2s; }
 #time-track:hover .time-thumb, #time-track.dragging .time-thumb { scale: 1.06; }
@@ -115,6 +116,9 @@ dialog[open] { animation: arrive .22s ease-out; }
   box-shadow: inset 0 1px 2px white, inset 1px 0 2px #ffffffb3,
     inset 0 -1px 2px #b9beb266, 0 7px 24px #32392c12;
 }
+/* The shared glass gradient is tuned for small round controls; stretched down the tall timeline its top
+   turns whiter than the buttons. Same glass (border, blur, shadows), at their even overall tone. */
+#timeline { background: linear-gradient(rgb(255 255 255 / 58%), rgb(255 255 255 / 52%)); }
 body:has(#spotlight[open]) .launcher { opacity: 0; }
 #spotlight {
   width: min(620px, calc(100vw - 28px)); inset: 28px 0 auto; margin: 0 auto;
