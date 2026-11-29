@@ -15,8 +15,8 @@ const BG = COLORS.bg; // fog and dimmed strings fade towards this (matches the p
 const INK = COLORS.ink;
 // On the dark starfield, strings add light (like the stars); on paper they're drawn normally.
 const STRING_BLENDING = COLORS.glow ? THREE.AdditiveBlending : THREE.NormalBlending;
-const CARD = 4.6; // card size for an idea with no tags
-const TAG_GROWTH = 0.9; // each tag (up to 3) makes a card a bit bigger
+const CARD = 9.4; // card size for an idea with no tags (about the size of the demo's cards)
+const TAG_GROWTH = 0.5; // each tag (up to 3) makes a card a bit bigger
 const SUB = 20; // curve points per step along a string
 const HOME_DIST = 125;
 const WEB_AXIS = new THREE.Vector3(.24, 1, .12).normalize();
