@@ -317,7 +317,7 @@ function filteredIdeas(filter) {
   return matching(filter.category, filter.term);
 }
 
-function applyFilter(filter, { keepCamera = false, keepSearch = false } = {}) {
+function applyFilter(filter, { keepCamera = false } = {}) {
   const list = filter && filteredIdeas(filter);
   if (filter && !list.length) {
     if (keepCamera) applyFilter(null, { keepCamera });
@@ -331,7 +331,7 @@ function applyFilter(filter, { keepCamera = false, keepSearch = false } = {}) {
   $('#search-open span').textContent = filter ? label + ' · ' + list.length + (list.length === 1 ? ' idea' : ' ideas') : 'Search your ideas…';
   $('#search-open').setAttribute('aria-label', filter ? 'Search your ideas, filtered by ' + label : 'Search your ideas');
   $('#clear-filter').hidden = !filter;
-  if (spotlight.open && !keepSearch) spotlight.close();
+  if (spotlight.open) spotlight.close();
 }
 
 function resultRow(title, subtitle, idea, action, placePhoto = null) {
@@ -356,7 +356,7 @@ function renderSearch() {
   tagMatches.replaceChildren();
   tagMatches.hidden = true;
   results.replaceChildren();
-  for (const btn of $('#categories').querySelectorAll(':scope > button')) btn.setAttribute('aria-pressed', btn.textContent === category);
+  for (const btn of $('#categories').children) btn.setAttribute('aria-pressed', btn.textContent === category);
   let ideas = matching(category, term);
   searchSuggestion.hidden = !term || !ideas.length;
   searchSuggestion.querySelector('span').textContent = term;
@@ -408,7 +408,6 @@ function openSearch(cat = 'Recent') {
   launcher.classList.remove('intro');
   category = cat;
   query.value = '';
-  $('#categories').append(demoSwitch.element); // to the right of Places
   if (!spotlight.open) spotlight.showModal();
   renderSearch();
   query.focus({ preventScroll: true });
@@ -586,32 +585,28 @@ function useCanvas(name) {
   }
   const next = name === 'mine' ? mine : demo;
   if (next === store) return;
-  // Search can stay open (the switch is in it); anything else about the old collection closes.
-  for (const dialog of document.querySelectorAll('dialog[open]')) if (dialog !== spotlight) dialog.close();
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   scene.clearSelection();
   drafts.clear();
   activeFilter = null;
   store = next;
   renderCanvasSwitch();
   sync();
-  applyFilter(null, { keepSearch: true });
-  if (spotlight.open) renderSearch();
+  applyFilter(null);
   if (store === mine && !store.ideas().length) notice('Your canvas is ready. Add your first idea.');
 }
 
 // The demo switch (React Bits' SquishSwitch): on is the demo, off is your own canvas. It sits next to the
-// search button, and moves to the right of Places while search is open.
+// search button.
 const demoSwitch = new SquishSwitch({
   checked: true,
   label: 'Demo',
-  ariaLabel: 'Demo mode', // still named when the label is hidden on small screens
   onChange: on => useCanvas(on ? 'demo' : 'mine'),
   trackColor: '#dcd9d1', trackOnColor: '#c9573d', thumbColor: '#ffffff', thumbOnColor: '#ffffff',
   width: 40, height: 24, radius: 12, speed: 50, stretch: 36, hoverScale: 1.06, colorDuration: 320,
 });
 demoSwitch.element.title = 'Turn off the demo to work on your own canvas';
 $('#demo-slot').append(demoSwitch.element);
-spotlight.addEventListener('close', () => $('#demo-slot').append(demoSwitch.element));
 
 function renderCanvasSwitch() {
   demoSwitch.setChecked(store === demo);
