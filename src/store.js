@@ -295,8 +295,9 @@ export function createStore({ seed, palette, storage = browserStorage(), key = S
   function tagList() {
     const counts = new Map();
     for (const keys of assign.values()) keys.forEach((k) => counts.set(k, (counts.get(k) || 0) + 1));
+    // order: when the tag was first used (tags keep it across reloads), e.g. for handing out colours.
     return [...tagMap.values()]
-      .map((t) => ({ ...t, count: counts.get(t.key) || 0 }))
+      .map((t, order) => ({ ...t, order, count: counts.get(t.key) || 0 }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }
 

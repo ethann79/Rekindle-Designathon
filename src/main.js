@@ -7,6 +7,11 @@ import { createDither } from './dither.js';
 
 const $ = selector => document.querySelector(selector);
 const palette = ['#9c958a', '#a49d8e', '#979889'];
+// In the full web each tag's string gets its own colour (a search keeps its single highlight colour): the
+// accent and muted tones from the collection's photos, handed out in the order tags were first used, so a
+// tag keeps its colour as new ones are added.
+const stringColors = ['#c9573d', '#6f8f6a', '#5b7fa6', '#c08a2c', '#8a5a83', '#3f8a86', '#b86b77', '#8a8a3a'];
+const stringColor = tag => stringColors[tag.order % stringColors.length];
 
 // Two collections: the demo (the sample, never saved, so it opens the same way every time) and the artist's
 // own canvas (empty to start, saved in this browser). The app always opens on the demo.
@@ -285,7 +290,7 @@ function sync() {
   const ideas = store.ideas();
   const indices = new Map(ideas.map((idea, i) => [idea.id, i]));
   scene.setIdeas(ideas, ideas.map(idea => store.positionOf(idea.id)));
-  scene.setStrings(store.strings().map(tag => ({ ...tag, members: tag.ids.map(id => indices.get(id)) })));
+  scene.setStrings(store.strings().map(tag => ({ ...tag, color: stringColor(tag), members: tag.ids.map(id => indices.get(id)) })));
   $('#known-places').replaceChildren(...store.places().map(place => new Option(place.name)));
   $('#empty-canvas').hidden = store !== mine || ideas.length > 0;
   if (activeFilter) applyFilter(activeFilter, { keepCamera: true });
