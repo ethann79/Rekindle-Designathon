@@ -278,10 +278,10 @@ function renderTimeline() {
   const current = past ? viewDate : timeStops[timeStops.length - 1];
   const index = timeStops.indexOf(current);
   timeTrack.style.setProperty('--t', timeFraction(current));
-  // Dots for each day with ideas, except right next to the grip, where they'd crowd it.
-  const span = Math.max(1, timeTrack.clientHeight - 12);
-  const nearGrip = date => Math.abs(timeFraction(date) - timeFraction(current)) * span < 10;
-  $('#time-ticks').replaceChildren(...timeStops.slice(0, -1).filter(date => !nearGrip(date)).map(date => {
+  // Dots for each day with ideas, except under and right around the thumb.
+  const span = Math.max(1, timeTrack.clientHeight - 24);
+  const nearThumb = date => Math.abs(timeFraction(date) - timeFraction(current)) * span < 13;
+  $('#time-ticks').replaceChildren(...timeStops.slice(0, -1).filter(date => !nearThumb(date)).map(date => {
     const tick = document.createElement('i');
     tick.style.setProperty('--t', timeFraction(date));
     if (date <= current) tick.className = 'past';
@@ -314,7 +314,7 @@ function stepTime(steps) {
 // The stop closest to a point on the track.
 function timeAtPointer(event) {
   const rect = timeTrack.getBoundingClientRect();
-  const t = Math.max(0, Math.min(1, (rect.bottom - 6 - event.clientY) / Math.max(1, rect.height - 12)));
+  const t = Math.max(0, Math.min(1, (rect.bottom - 12 - event.clientY) / Math.max(1, rect.height - 24)));
   let best = timeStops[0];
   for (const date of timeStops) if (Math.abs(timeFraction(date) - t) < Math.abs(timeFraction(best) - t)) best = date;
   return best;
