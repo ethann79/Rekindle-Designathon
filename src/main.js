@@ -323,12 +323,12 @@ function timeAtPointer(event) {
 timeTrack.addEventListener('pointerdown', event => {
   if (event.button !== 0) return;
   stopReplay();
-  timeTrack.setPointerCapture(event.pointerId);
+  try { timeTrack.setPointerCapture(event.pointerId); } catch { /* not a capturable pointer */ }
   timeTrack.classList.add('dragging');
   showTime(timeAtPointer(event));
 });
 timeTrack.addEventListener('pointermove', event => {
-  if (timeTrack.hasPointerCapture(event.pointerId)) showTime(timeAtPointer(event));
+  if (timeTrack.classList.contains('dragging')) showTime(timeAtPointer(event));
 });
 for (const type of ['pointerup', 'pointercancel']) timeTrack.addEventListener(type, () => timeTrack.classList.remove('dragging'));
 timeTrack.addEventListener('keydown', event => {
