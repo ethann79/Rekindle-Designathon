@@ -43,7 +43,8 @@ async function drawPhoto(ctx, idea, width, height) {
   drawCover(ctx, source, cell, width, height);
 }
 
-// A photo of the idea itself, or else the photo of the place it came from (a path like assets/places/…).
+// A photo of the idea itself, or else the photo of the place it came from (a path like assets/places/…,
+// or a photo the artist added).
 // Writing ideas without either show the writing icon in small thumbnails.
 export function preview(element, idea, placePhoto = null) {
   element.replaceChildren();
@@ -57,7 +58,7 @@ export function preview(element, idea, placePhoto = null) {
   const ctx = canvas.getContext('2d');
   const drawn = own
     ? drawPhoto(ctx, idea, canvas.width, canvas.height)
-    : loadImage(new URL('../' + placePhoto, import.meta.url).href)
+    : loadImage(placePhoto.startsWith('data:') ? placePhoto : new URL('../' + placePhoto, import.meta.url).href)
       .then(source => drawCover(ctx, source, [0, 0, source.width, source.height], canvas.width, canvas.height));
   drawn.catch(() => canvas.remove());
 }

@@ -73,6 +73,8 @@ function cleanIdea(raw, placeIds) {
     feeling: cleanLine(raw.feeling, 30),
     lang: LANGS.includes(raw.lang) ? raw.lang : 'en',
     image: typeof raw.image === 'string' && raw.image.startsWith('data:image/') ? raw.image : null,
+    // A photo of the place where the idea came to them, taken by the artist (the sample places bring their own).
+    placeImage: typeof raw.placeImage === 'string' && raw.placeImage.startsWith('data:image/') ? raw.placeImage : null,
   };
 }
 
@@ -320,7 +322,7 @@ export function createStore({ seed, palette, storage = browserStorage(), key = S
     },
     positionOf: (id) => positions.get(id) || null,
 
-    // input: { type, title, caption, body, place (id), placeName (creates a place), date, feeling, lang, image, tags: [names] }
+    // input: { type, title, caption, body, place (id), placeName (creates a place), date, feeling, lang, image, placeImage, tags: [names] }
     // Returns the new idea's id, or null if it has no title.
     addIdea(input) {
       let placeId = input.place;
