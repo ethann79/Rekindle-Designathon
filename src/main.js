@@ -604,6 +604,7 @@ function useCanvas(name) {
 const demoSwitch = new SquishSwitch({
   checked: true,
   label: 'Demo',
+  ariaLabel: 'Demo mode', // still named when the label is hidden on small screens
   onChange: on => useCanvas(on ? 'demo' : 'mine'),
   trackColor: '#dcd9d1', trackOnColor: '#c9573d', thumbColor: '#ffffff', thumbOnColor: '#ffffff',
   width: 40, height: 24, radius: 12, speed: 50, stretch: 36, hoverScale: 1.06, colorDuration: 320,

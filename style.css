@@ -198,6 +198,9 @@ body { --reader-width: clamp(316px, 28vw, 448px); }
   nav button { padding-inline: 8px; }
   #add-open { bottom: 22px; height: 46px; width: 148px; }
   #spotlight { top: 60px; max-height: calc(100dvh - 76px); }
+  /* Not enough room beside the four categories for the word, so the switch goes alone there. */
+  #categories .squish-switch__label { display: none; }
+  #categories .squish-switch-root { padding-right: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
