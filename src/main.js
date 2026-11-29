@@ -2,6 +2,8 @@ import { adoptOwnIdeas, createStore, hasSaved, today } from './store.js';
 import { seed, slotOf } from './collection.js';
 import { hasPhoto, preview } from './artwork.js';
 import { AnimusScene } from './scene.js';
+import { SquishSwitch } from './squish-switch.js';
+import { createDotGrid } from './dot-grid.js';
 
 const $ = selector => document.querySelector(selector);
 const palette = ['#9c958a', '#a49d8e', '#979889'];
@@ -315,7 +317,7 @@ function filteredIdeas(filter) {
   return matching(filter.category, filter.term);
 }
 
-function applyFilter(filter, { keepCamera = false } = {}) {
+function applyFilter(filter, { keepCamera = false, keepSearch = false } = {}) {
   const list = filter && filteredIdeas(filter);
   if (filter && !list.length) {
     if (keepCamera) applyFilter(null, { keepCamera });
@@ -329,7 +331,7 @@ function applyFilter(filter, { keepCamera = false } = {}) {
   $('#search-open span').textContent = filter ? label + ' · ' + list.length + (list.length === 1 ? ' idea' : ' ideas') : 'Search your ideas…';
   $('#search-open').setAttribute('aria-label', filter ? 'Search your ideas, filtered by ' + label : 'Search your ideas');
   $('#clear-filter').hidden = !filter;
-  if (spotlight.open) spotlight.close();
+  if (spotlight.open && !keepSearch) spotlight.close();
 }
 
 function resultRow(title, subtitle, idea, action, placePhoto = null) {
@@ -354,7 +356,7 @@ function renderSearch() {
   tagMatches.replaceChildren();
   tagMatches.hidden = true;
   results.replaceChildren();
-  for (const btn of $('#categories').children) btn.setAttribute('aria-pressed', btn.textContent === category);
+  for (const btn of $('#categories').querySelectorAll(':scope > button')) btn.setAttribute('aria-pressed', btn.textContent === category);
   let ideas = matching(category, term);
   searchSuggestion.hidden = !term || !ideas.length;
   searchSuggestion.querySelector('span').textContent = term;
@@ -406,6 +408,7 @@ function openSearch(cat = 'Recent') {
   launcher.classList.remove('intro');
   category = cat;
   query.value = '';
+  $('#categories').append(demoSwitch.element); // to the right of Places
   if (!spotlight.open) spotlight.showModal();
   renderSearch();
   query.focus({ preventScroll: true });
@@ -583,27 +586,45 @@ function useCanvas(name) {
   }
   const next = name === 'mine' ? mine : demo;
   if (next === store) return;
-  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  // Search can stay open (the switch is in it); anything else about the old collection closes.
+  for (const dialog of document.querySelectorAll('dialog[open]')) if (dialog !== spotlight) dialog.close();
   scene.clearSelection();
   drafts.clear();
   activeFilter = null;
   store = next;
   renderCanvasSwitch();
   sync();
-  applyFilter(null);
+  applyFilter(null, { keepSearch: true });
+  if (spotlight.open) renderSearch();
   if (store === mine && !store.ideas().length) notice('Your canvas is ready. Add your first idea.');
 }
 
+// The demo switch (React Bits' SquishSwitch): on is the demo, off is your own canvas. It sits next to the
+// search button, and moves to the right of Places while search is open.
+const demoSwitch = new SquishSwitch({
+  checked: true,
+  label: 'Demo',
+  onChange: on => useCanvas(on ? 'demo' : 'mine'),
+  trackColor: '#dcd9d1', trackOnColor: '#c9573d', thumbColor: '#ffffff', thumbOnColor: '#ffffff',
+  width: 40, height: 24, radius: 12, speed: 50, stretch: 36, hoverScale: 1.06, colorDuration: 320,
+});
+demoSwitch.element.title = 'Turn off the demo to work on your own canvas';
+$('#demo-slot').append(demoSwitch.element);
+spotlight.addEventListener('close', () => $('#demo-slot').append(demoSwitch.element));
+
 function renderCanvasSwitch() {
-  for (const btn of $('#canvases').children) {
-    const name = btn.dataset.canvas;
-    btn.setAttribute('aria-pressed', (name === 'mine') === (store === mine));
-    if (name === 'mine') btn.replaceChildren(...(mine ? ['Your canvas'] : [icon('plus'), 'New canvas']));
-  }
+  demoSwitch.setChecked(store === demo);
   $('#stage').setAttribute('aria-label', store === demo ? 'Demo collection' : 'Your canvas');
 }
-for (const btn of $('#canvases').children) btn.onclick = () => useCanvas(btn.dataset.canvas);
 renderCanvasSwitch();
+
+// Background: React Bits' DotGrid in the collection's colours. Dots stay a quiet warm grey and light up in
+// the accent where the cursor passes.
+createDotGrid($('#dots'), {
+  baseColor: '#dcd8cf', activeColor: '#c9573d', shape: 'circle', dotSize: 3, gap: 22,
+  proximity: 130, strength: 1, bounce: 0.6, tension: 0.4, returnDuration: 0.8,
+  shockRadius: 300, shockStrength: 4, swell: 0.8, stretch: 0.5, glow: 0.35, fade: 0.25, intro: true,
+});
 if (movedIdeas) notice(`Your ${movedIdeas === 1 ? 'idea is' : movedIdeas + ' ideas are'} in Your canvas now`);
 // Canvas text needs the actual face loaded before the note textures are painted.
 await Promise.race([

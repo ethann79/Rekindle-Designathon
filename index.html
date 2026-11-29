@@ -11,20 +11,18 @@
   <script type="module" src="src/main.js"></script>
 </head>
 <body>
+  <div id="dots" aria-hidden="true"></div>
   <main id="stage" aria-label="Your spatial collection"></main>
-  <header class="identity">
-    <h1>animus</h1>
-    <nav id="canvases" aria-label="Collection">
-      <button data-canvas="demo" aria-pressed="true">Demo</button>
-      <button data-canvas="mine" aria-pressed="false">New canvas</button>
-    </nav>
-  </header>
+  <header class="identity"><h1>animus</h1></header>
   <section id="empty-canvas" hidden>
     <h2>Your canvas is empty</h2>
     <p>Add notes, photos and voice memos. Ideas that share a tag connect into your own 3D web.</p>
   </section>
   <div class="launcher intro">
-    <button id="search-open" class="search-field" aria-label="Search your ideas" aria-haspopup="dialog" aria-controls="spotlight"><img src="assets/icons/search.svg" alt=""><span>Search your ideas…</span></button>
+    <div class="search-row">
+      <button id="search-open" class="search-field" aria-label="Search your ideas" aria-haspopup="dialog" aria-controls="spotlight"><img src="assets/icons/search.svg" alt=""><span>Search your ideas…</span></button>
+      <div id="demo-slot"></div>
+    </div>
     <button id="clear-filter" hidden>Clear search</button>
     <nav id="quick" aria-label="Browse collection"></nav>
   </div>
