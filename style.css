@@ -89,7 +89,7 @@ body:not(.in-past) .time-end:first-child { color: var(--ink); } /* "Now" is wher
 .time-thumb { left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: white; box-shadow: 0 1px 2px #30352f2e, 0 0 0 1px #30352f0d; transition: scale .2s; }
 #time-track:hover .time-thumb, #time-track.dragging .time-thumb { scale: 1.06; }
 #time-track:focus-visible .time-thumb { outline: 2px solid var(--accent); outline-offset: 3px; }
-#time-label { left: calc(100% + 12px); display: flex; align-items: center; height: 32px; padding: 0 13px; border-radius: 999px; color: var(--ink); font-size: 13px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s; }
+#time-label { left: calc(100% + 12px); display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 13px; border-radius: 999px; color: var(--ink); font-size: 13px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s; }
 #time-label small { color: var(--muted); font-size: 13px; font-weight: 400; }
 body.in-past #time-label, #time-track:hover #time-label, #time-track:focus-visible #time-label, #time-track.dragging #time-label { opacity: 1; }
 #time-play { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 17px; transition: background .2s; }

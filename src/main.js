@@ -287,7 +287,7 @@ function renderTimeline() {
   $('#time-start').textContent = timeStops[0].slice(0, 4); // the year of the first idea
   const count = store.ideas().filter(idea => idea.date <= current).length;
   const label = past ? formatDay(viewDate) : 'Now';
-  $('#time-label').replaceChildren(label, Object.assign(document.createElement('small'), { textContent: ` · ${count} ${count === 1 ? 'idea' : 'ideas'}` }));
+  $('#time-label').replaceChildren(label, Object.assign(document.createElement('small'), { textContent: `· ${count} ${count === 1 ? 'idea' : 'ideas'}` }));
   timeTrack.setAttribute('aria-valuemin', 0);
   timeTrack.setAttribute('aria-valuemax', timeStops.length - 1);
   timeTrack.setAttribute('aria-valuenow', index);
