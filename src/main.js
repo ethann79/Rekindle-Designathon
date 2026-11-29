@@ -258,7 +258,6 @@ $('#recenter').onclick = () => scene.recenter();
 // they were added, with their strings. In the past there's nothing to add to, so Add idea steps away.
 const timeTrack = $('#time-track');
 const dayMs = iso => Date.parse(iso + 'T12:00:00');
-const monthYear = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' });
 
 // Where a date sits on the track, from 0 (the first idea) to 1 (now), by actual time, so gaps show.
 function timeFraction(date) {
@@ -285,7 +284,7 @@ function renderTimeline() {
     if (date <= current) tick.className = 'past';
     return tick;
   }));
-  $('#time-start').textContent = monthYear.format(new Date(dayMs(timeStops[0]))).replace(' ', '\n');
+  $('#time-start').textContent = timeStops[0].slice(0, 4); // the year of the first idea
   const count = store.ideas().filter(idea => idea.date <= current).length;
   const label = past ? formatDay(viewDate) : 'Now';
   $('#time-label').replaceChildren(label, Object.assign(document.createElement('small'), { textContent: ` · ${count} ${count === 1 ? 'idea' : 'ideas'}` }));
@@ -323,7 +322,6 @@ timeTrack.addEventListener('pointerdown', event => {
   stopReplay();
   timeTrack.setPointerCapture(event.pointerId);
   timeTrack.classList.add('dragging');
-  timeTrack.focus({ preventScroll: true });
   showTime(timeAtPointer(event));
 });
 timeTrack.addEventListener('pointermove', event => {
