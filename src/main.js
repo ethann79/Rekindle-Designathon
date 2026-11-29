@@ -43,6 +43,14 @@ const placeName = idea => store.place(idea.place)?.name || '';
 const kindName = idea => idea.type === 'voice' ? 'Voice memo' : hasPhoto(idea) ? 'Photo' : 'Note';
 const meta = idea => [kindName(idea), placeName(idea)].filter(Boolean).join(' · ');
 
+// Timeline: null shows the web as it is now; a date (YYYY-MM-DD) shows only the ideas added up to then.
+let viewDate = null;
+let timeStops = []; // every date an idea was added, oldest first, ending with today ("now")
+let playTimer = 0;
+const shown = idea => viewDate === null || idea.date <= viewDate;
+const visibleIdeas = () => store.ideas().filter(shown);
+const visibleMembers = key => store.members(key).filter(id => shown(store.idea(id)));
+
 function icon(name) {
   const img = new Image();
   img.src = 'assets/icons/' + name + '.svg';
@@ -68,7 +76,7 @@ function relatedThread(idea) {
     const ids = filteredIdeas(activeFilter).map(item => item.id);
     if (ids.includes(idea.id)) return ids.length > 1 ? { ids } : null;
   }
-  const placeMembers = () => store.ideas().filter(item => item.place === idea.place)
+  const placeMembers = () => visibleIdeas().filter(item => item.place === idea.place)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)).map(item => item.id);
   if (idea.place && readerThread?.place === idea.place) {
     const ids = placeMembers();
@@ -77,7 +85,7 @@ function relatedThread(idea) {
   const preferred = readerThread?.tag || activeFilter?.tag;
   const tags = store.tagsOf(idea.id).sort((a, b) => Number(b.key === preferred) - Number(a.key === preferred));
   for (const tag of tags) {
-    const ids = store.members(tag.key);
+    const ids = visibleMembers(tag.key);
     if (ids.length > 1) return { tag: tag.key, ids };
   }
   if (idea.place) {
@@ -244,6 +252,117 @@ const scene = new AnimusScene($('#stage'), {
 $('#close-reader').onclick = () => scene.clearSelection();
 // Back to an upright view of the whole web (or of the search result, during a search).
 $('#recenter').onclick = () => scene.recenter();
+
+// ---------- timeline ----------
+// A vertical slider on the left that rebuilds the web as it was on any day: ideas appear in the order
+// they were added, with their strings. In the past there's nothing to add to, so Add idea steps away.
+const timeTrack = $('#time-track');
+const dayMs = iso => Date.parse(iso + 'T12:00:00');
+const monthYear = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' });
+
+// Where a date sits on the track, from 0 (the first idea) to 1 (now), by actual time, so gaps show.
+function timeFraction(date) {
+  const first = dayMs(timeStops[0]), last = dayMs(timeStops[timeStops.length - 1]);
+  return last > first ? (dayMs(date) - first) / (last - first) : 1;
+}
+
+function renderTimeline() {
+  const now = today();
+  const dates = store.ideas().map(idea => idea.date);
+  timeStops = [...new Set([...dates, now])].sort();
+  if (viewDate !== null && viewDate >= timeStops[timeStops.length - 1]) viewDate = null;
+  const past = viewDate !== null;
+  // Only worth showing once ideas were added on more than one day.
+  $('#timeline').hidden = new Set(dates).size < 2 && !past;
+  document.body.classList.toggle('in-past', past);
+  $('#back-to-now').hidden = !past;
+  const current = past ? viewDate : timeStops[timeStops.length - 1];
+  const index = timeStops.indexOf(current);
+  timeTrack.style.setProperty('--t', timeFraction(current));
+  $('#time-ticks').replaceChildren(...timeStops.slice(0, -1).map(date => {
+    const tick = document.createElement('i');
+    tick.style.setProperty('--t', timeFraction(date));
+    if (date <= current) tick.className = 'past';
+    return tick;
+  }));
+  $('#time-start').textContent = monthYear.format(new Date(dayMs(timeStops[0]))).replace(' ', '\n');
+  const count = store.ideas().filter(idea => idea.date <= current).length;
+  const label = past ? formatDay(viewDate) : 'Now';
+  $('#time-label').replaceChildren(label, Object.assign(document.createElement('small'), { textContent: ` · ${count} ${count === 1 ? 'idea' : 'ideas'}` }));
+  timeTrack.setAttribute('aria-valuemin', 0);
+  timeTrack.setAttribute('aria-valuemax', timeStops.length - 1);
+  timeTrack.setAttribute('aria-valuenow', index);
+  timeTrack.setAttribute('aria-valuetext', `${label}, ${count} ${count === 1 ? 'idea' : 'ideas'}`);
+}
+
+// Show the web as it was on a date (null, or the last stop, is now).
+function showTime(date) {
+  const next = date === null || date >= timeStops[timeStops.length - 1] ? null : date;
+  if (next === viewDate) return;
+  viewDate = next;
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  sync();
+}
+
+function stepTime(steps) {
+  const index = viewDate === null ? timeStops.length - 1 : timeStops.indexOf(viewDate);
+  showTime(timeStops[Math.max(0, Math.min(timeStops.length - 1, index + steps))]);
+}
+
+// The stop closest to a point on the track.
+function timeAtPointer(event) {
+  const rect = timeTrack.getBoundingClientRect();
+  const t = Math.max(0, Math.min(1, (rect.bottom - 7 - event.clientY) / Math.max(1, rect.height - 14)));
+  let best = timeStops[0];
+  for (const date of timeStops) if (Math.abs(timeFraction(date) - t) < Math.abs(timeFraction(best) - t)) best = date;
+  return best;
+}
+
+timeTrack.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  stopReplay();
+  timeTrack.setPointerCapture(event.pointerId);
+  timeTrack.classList.add('dragging');
+  timeTrack.focus({ preventScroll: true });
+  showTime(timeAtPointer(event));
+});
+timeTrack.addEventListener('pointermove', event => {
+  if (timeTrack.hasPointerCapture(event.pointerId)) showTime(timeAtPointer(event));
+});
+for (const type of ['pointerup', 'pointercancel']) timeTrack.addEventListener(type, () => timeTrack.classList.remove('dragging'));
+timeTrack.addEventListener('keydown', event => {
+  const steps = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[event.key];
+  if (steps) stepTime(steps);
+  else if (event.key === 'Home') showTime(timeStops[0]);
+  else if (event.key === 'End') showTime(null);
+  else return;
+  event.preventDefault();
+  stopReplay();
+});
+
+// Replay: from the first idea up to now, one day of ideas at a time (about eight seconds in all).
+function stopReplay() {
+  clearInterval(playTimer);
+  playTimer = 0;
+  $('#time-play img').src = 'assets/icons/play.svg';
+  $('#time-play').setAttribute('aria-label', 'Replay your web over time');
+}
+$('#time-play').onclick = () => {
+  if (playTimer) return stopReplay();
+  scene.clearSelection();
+  applyFilter(null);
+  if (viewDate === null) showTime(timeStops[0]);
+  $('#time-play img').src = 'assets/icons/pause.svg';
+  $('#time-play').setAttribute('aria-label', 'Pause the replay');
+  playTimer = setInterval(() => {
+    stepTime(1);
+    if (viewDate === null) stopReplay();
+  }, Math.max(160, Math.min(650, 8000 / timeStops.length)));
+};
+$('#back-to-now').onclick = () => {
+  stopReplay();
+  showTime(null);
+};
 const deleteDialog = $('#delete-dialog');
 $('#delete-idea').onclick = () => {
   const idea = store.idea(readerId);
@@ -289,12 +408,14 @@ $('#open-history').onclick = () => {
 };
 
 function sync() {
-  const ideas = store.ideas();
+  renderTimeline();
+  const ideas = visibleIdeas();
   const indices = new Map(ideas.map((idea, i) => [idea.id, i]));
   scene.setIdeas(ideas, ideas.map(idea => store.positionOf(idea.id)));
-  scene.setStrings(store.strings().map(tag => ({ ...tag, color: stringColor(tag), members: tag.ids.map(id => indices.get(id)) })));
+  scene.setStrings(store.strings().map(tag => ({ ...tag, color: stringColor(tag),
+    members: tag.ids.filter(id => indices.has(id)).map(id => indices.get(id)) })));
   $('#known-places').replaceChildren(...store.places().map(place => new Option(place.name)));
-  $('#empty-canvas').hidden = store !== mine || ideas.length > 0;
+  $('#empty-canvas').hidden = store !== mine || store.ideas().length > 0;
   if (activeFilter) applyFilter(activeFilter, { keepCamera: true });
 }
 
@@ -306,7 +427,7 @@ function inCategory(idea, cat) {
 
 function matching(cat, term) {
   const words = term.toLocaleLowerCase().trim().split(/\s+/);
-  return store.ideas().filter(idea => {
+  return visibleIdeas().filter(idea => {
     if (!inCategory(idea, cat)) return false;
     if (cat === 'Places') {
       const place = placeName(idea).toLocaleLowerCase();
@@ -321,8 +442,8 @@ function matching(cat, term) {
 }
 
 function filteredIdeas(filter) {
-  if (filter.place) return store.ideas().filter(idea => idea.place === filter.place);
-  if (filter.tag) return store.members(filter.tag).map(id => store.idea(id)).filter(idea => inCategory(idea, filter.category));
+  if (filter.place) return visibleIdeas().filter(idea => idea.place === filter.place);
+  if (filter.tag) return visibleMembers(filter.tag).map(id => store.idea(id)).filter(idea => inCategory(idea, filter.category));
   return matching(filter.category, filter.term);
 }
 
@@ -375,7 +496,8 @@ function renderSearch() {
     const places = new Set(ideas.map(idea => idea.place));
     for (const place of store.places().filter(p => places.has(p.id))) {
       const idea = ideas.find(i => i.place === place.id);
-      results.append(resultRow(place.name, place.count + (place.count === 1 ? ' idea' : ' ideas'), idea,
+      const count = ideas.filter(i => i.place === place.id).length;
+      results.append(resultRow(place.name, count + (count === 1 ? ' idea' : ' ideas'), idea,
         () => applyFilter({ category, place: place.id, term: place.name }), place.photo));
     }
   } else {
@@ -396,7 +518,7 @@ function renderSearch() {
       // The design leads with three distinct recent thumbnails.
       const featured = ['folio-0', 'folio-1', 'folio-10'];
       const captured = ideas.filter(idea => slotOf(idea) < 0);
-      const recent = [...captured, ...featured.map(id => store.idea(id)).filter(Boolean), ...ideas];
+      const recent = [...captured, ...featured.map(id => store.idea(id)).filter(idea => idea && shown(idea)), ...ideas];
       ideas = [...new Set(recent)].slice(0, 3);
     }
     for (const idea of ideas) results.append(resultRow(idea.title, meta(idea), idea, () => {
@@ -598,6 +720,8 @@ function useCanvas(name) {
   scene.clearSelection();
   drafts.clear();
   activeFilter = null;
+  stopReplay();
+  viewDate = null;
   store = next;
   renderCanvasSwitch();
   sync();
