@@ -242,6 +242,8 @@ const scene = new AnimusScene($('#stage'), {
   onEscape: () => applyFilter(null),
 });
 $('#close-reader').onclick = () => scene.clearSelection();
+// Back to an upright view of the whole web (or of the search result, during a search).
+$('#recenter').onclick = () => scene.recenter();
 const deleteDialog = $('#delete-dialog');
 $('#delete-idea').onclick = () => {
   const idea = store.idea(readerId);

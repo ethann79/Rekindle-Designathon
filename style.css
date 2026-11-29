@@ -69,6 +69,11 @@ nav button[aria-pressed=true] { color: var(--ink); background: var(--blush); }
 .primary:hover:enabled { background: #b84b33; }
 .primary:active:enabled { scale: .98; }
 #add-open { position: fixed; bottom: clamp(26px, 5.8vh, 58px); left: 50%; transform: translateX(-50%); width: 180px; height: 50px; }
+/* Recenter: a round glass button top right, like the search button. It steps aside for an open idea. */
+#recenter { position: fixed; top: 28px; right: clamp(20px, 2.5vw, 38px); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 22px; transition: right .28s cubic-bezier(.22,.72,.18,1), scale .2s; }
+#recenter img { width: 20px; height: 20px; }
+#recenter:active { scale: .94; }
+body:has(#reader:not([hidden])) #recenter { right: calc(12px + var(--reader-width) + 12px); }
 #add-open img { width: 19px; }
 dialog { position: fixed; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: 0 20px 70px #39352e18; max-height: 88dvh; padding: 22px; width: min(480px, calc(100vw - 32px)); }
 dialog[open] { animation: arrive .22s ease-out; }
@@ -76,7 +81,7 @@ dialog[open] { animation: arrive .22s ease-out; }
 @keyframes arrive { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0; } }
 /* The collection stays sharp outside the glass surface. */
 #spotlight::backdrop { background: transparent; }
-#search-open, #spotlight, #demo-slot .squish-switch-root {
+#search-open, #spotlight, #demo-slot .squish-switch-root, #recenter {
   background: linear-gradient(132deg, rgb(255 255 255 / 86%), rgb(255 255 255 / 42%) 38%, rgb(236 240 238 / 38%) 74%, rgb(255 255 255 / 68%));
   -webkit-backdrop-filter: blur(15px) saturate(145%);
   backdrop-filter: blur(15px) saturate(145%);
@@ -198,6 +203,8 @@ body { --reader-width: clamp(316px, 28vw, 448px); }
   nav button { padding-inline: 8px; }
   #add-open { bottom: 22px; height: 46px; width: 148px; }
   #spotlight { top: 60px; max-height: calc(100dvh - 76px); }
+  #recenter { top: 12px; right: 12px; }
+  body:has(#reader:not([hidden])) #recenter { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
