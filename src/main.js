@@ -1,10 +1,27 @@
-import { createStore, today } from './store.js';
+import { adoptOwnIdeas, createStore, hasSaved, today } from './store.js';
 import { seed, slotOf } from './collection.js';
 import { hasPhoto, preview } from './artwork.js';
 import { AnimusScene } from './scene.js';
+import { SquishSwitch } from './squish-switch.js';
+import { createDither } from './dither.js';
 
 const $ = selector => document.querySelector(selector);
-const store = createStore({ seed, palette: ['#9c958a', '#a49d8e', '#979889'] });
+const palette = ['#9c958a', '#a49d8e', '#979889'];
+// In the full web each tag's string gets its own colour (a search keeps its single highlight colour): the
+// accent and muted tones from the collection's photos, handed out in the order tags were first used, so a
+// tag keeps its colour as new ones are added.
+const stringColors = ['#c9573d', '#6f8f6a', '#5b7fa6', '#c08a2c', '#8a5a83', '#3f8a86', '#b86b77', '#8a8a3a'];
+const stringColor = tag => stringColors[tag.order % stringColors.length];
+
+// Two collections: the demo (the sample, never saved, so it opens the same way every time) and the artist's
+// own canvas (empty to start, saved in this browser). The app always opens on the demo.
+const CANVAS_KEY = 'animus.canvas.v1';
+const blankCanvas = { version: 'canvas-1', places: [], tags: [], ideas: [] };
+const openCanvas = () => createStore({ seed: blankCanvas, palette, key: CANVAS_KEY });
+const movedIdeas = adoptOwnIdeas(CANVAS_KEY); // ideas added before the demo was separate
+const demo = createStore({ seed, palette, storage: null });
+let mine = hasSaved(CANVAS_KEY) ? openCanvas() : null;
+let store = demo;
 const spotlight = $('#spotlight'), composer = $('#composer'), reader = $('#reader');
 const launcher = $('.launcher');
 const query = $('#query'), capture = $('#capture'), results = $('#matches');
@@ -210,8 +227,10 @@ reader.addEventListener('keydown', event => {
   }
 });
 
+let backdrop = null; // the dithered background, made below
 const scene = new AnimusScene($('#stage'), {
   onSelect: showIdea,
+  onView: view => backdrop?.setView(view),
   onHover(idea, pointer) {
     const tip = $('#tip');
     tip.hidden = !idea || Boolean(document.querySelector('dialog[open]'));
@@ -223,6 +242,8 @@ const scene = new AnimusScene($('#stage'), {
   onEscape: () => applyFilter(null),
 });
 $('#close-reader').onclick = () => scene.clearSelection();
+// Back to an upright view of the whole web (or of the search result, during a search).
+$('#recenter').onclick = () => scene.recenter();
 const deleteDialog = $('#delete-dialog');
 $('#delete-idea').onclick = () => {
   const idea = store.idea(readerId);
@@ -271,8 +292,9 @@ function sync() {
   const ideas = store.ideas();
   const indices = new Map(ideas.map((idea, i) => [idea.id, i]));
   scene.setIdeas(ideas, ideas.map(idea => store.positionOf(idea.id)));
-  scene.setStrings(store.strings().map(tag => ({ ...tag, members: tag.ids.map(id => indices.get(id)) })));
+  scene.setStrings(store.strings().map(tag => ({ ...tag, color: stringColor(tag), members: tag.ids.map(id => indices.get(id)) })));
   $('#known-places').replaceChildren(...store.places().map(place => new Option(place.name)));
+  $('#empty-canvas').hidden = store !== mine || ideas.length > 0;
   if (activeFilter) applyFilter(activeFilter, { keepCamera: true });
 }
 
@@ -550,14 +572,66 @@ for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListene
   const r = dialog.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
 });
-store.subscribe(({ saved, deleted }) => {
-  sync();
-  if (deleted) {
-    notice(saved ? 'Idea deleted' : 'Deleted for this visit only', () => store.restoreIdea(deleted));
-  } else {
-    notice(saved ? 'Idea saved' : 'Saved for this visit only');
+function listen(collection) {
+  collection.subscribe(({ saved, deleted }) => {
+    if (collection !== store) return;
+    sync();
+    const undo = deleted ? () => collection.restoreIdea(deleted) : null;
+    if (collection === demo) notice(deleted ? 'Deleted from the demo' : 'Demo changes reset when you reload', undo);
+    else if (deleted) notice(saved ? 'Idea deleted' : 'Deleted for this visit only', undo);
+    else notice(saved ? 'Idea saved' : 'Saved for this visit only');
+  });
+}
+listen(demo);
+if (mine) listen(mine);
+
+// Switch between the demo and the artist's own canvas (making the canvas the first time).
+function useCanvas(name) {
+  if (name === 'mine' && !mine) {
+    mine = openCanvas();
+    mine.persist();
+    listen(mine);
   }
+  const next = name === 'mine' ? mine : demo;
+  if (next === store) return;
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  scene.clearSelection();
+  drafts.clear();
+  activeFilter = null;
+  store = next;
+  renderCanvasSwitch();
+  sync();
+  applyFilter(null);
+  if (store === mine && !store.ideas().length) notice('Your canvas is ready. Add your first idea.');
+}
+
+// The demo switch (React Bits' SquishSwitch): on is the demo, off is your own canvas. It sits next to the
+// search button.
+const demoSwitch = new SquishSwitch({
+  checked: true,
+  label: 'Demo',
+  onChange: on => useCanvas(on ? 'demo' : 'mine'),
+  trackColor: '#dcd9d1', trackOnColor: '#c9573d', thumbColor: '#ffffff', thumbOnColor: '#ffffff',
+  width: 40, height: 24, radius: 12, speed: 50, stretch: 36, hoverScale: 1.06, colorDuration: 320,
 });
+demoSwitch.element.title = 'Turn off the demo to work on your own canvas';
+$('#demo-slot').append(demoSwitch.element);
+
+function renderCanvasSwitch() {
+  demoSwitch.setChecked(store === demo);
+  $('#stage').setAttribute('aria-label', store === demo ? 'Demo collection' : 'Your canvas');
+}
+renderCanvasSwitch();
+
+// Background: React Bits' Dither, in the paper tones of the cards (from the page colour to the greige of the
+// note cards), slowly drifting. The cursor clears a little patch of paper and a click sends a ring out.
+backdrop = createDither($('#backdrop'), {
+  palette: ['#faf9f6', '#f4f0ea', '#ece6dc', '#e3dccf'],
+  ditherMode: 'bayer', pixelSize: 3, scale: 1,
+  waveSpeed: 0.03, waveFrequency: 3, waveAmplitude: 0.3, contrast: 1, brightness: 0,
+  mouseEffect: 'erase', mouseRadius: 0.22, mouseStrength: 1, trail: 0.5, clickRipple: true, intro: true,
+});
+if (movedIdeas) notice(`Your ${movedIdeas === 1 ? 'idea is' : movedIdeas + ' ideas are'} in Your canvas now`);
 // Canvas text needs the actual face loaded before the note textures are painted.
 await Promise.race([
   document.fonts.load('italic 15px "Instrument Serif"').catch(() => {}),

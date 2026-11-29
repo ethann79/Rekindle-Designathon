@@ -15,10 +15,11 @@ const BG = COLORS.bg; // fog and dimmed strings fade towards this (matches the p
 const INK = COLORS.ink;
 // On the dark starfield, strings add light (like the stars); on paper they're drawn normally.
 const STRING_BLENDING = COLORS.glow ? THREE.AdditiveBlending : THREE.NormalBlending;
-const CARD = 4.6; // card size for an idea with no tags
-const TAG_GROWTH = 0.9; // each tag (up to 3) makes a card a bit bigger
+const CARD = 9.4; // card size for an idea with no tags (about the size of the demo's cards)
+const TAG_GROWTH = 0.5; // each tag (up to 3) makes a card a bit bigger
 const SUB = 20; // curve points per step along a string
 const HOME_DIST = 125;
+const BACKDROP_DEPTH = 70; // how far behind the centre of the cloud the background sits
 const WEB_AXIS = new THREE.Vector3(.24, 1, .12).normalize();
 const WEB_TURN_RATE = Math.PI / 45; // four degrees per second
 const MIN_DIST = 10;
@@ -51,13 +52,16 @@ function disposeSprite(sprite) {
 
 export class AnimusScene {
   // Ideas arrive later through setIdeas(), and again whenever ideas are added or deleted.
-  constructor(container, { onHover = () => {}, onSelect = () => {}, onEscape = () => {} }) {
+  // onView({ x, y, zoom }): where the backdrop plane behind the cloud is on screen (for the background).
+  constructor(container, { onHover = () => {}, onSelect = () => {}, onEscape = () => {}, onView = () => {} }) {
     this.container = container;
     this.insights = [];
     this.base = [];
     this.onHover = onHover;
     this.onSelect = onSelect;
     this.onEscape = onEscape;
+    this.onView = onView;
+    this.backdropPoint = new THREE.Vector3();
 
     this.cur = new Float32Array(0);
     this.from = this.cur.slice();
@@ -743,5 +747,19 @@ export class AnimusScene {
 
     this.updateHover();
     this.renderer.render(this.scene, this.camera);
+    this.reportBackdrop();
+  }
+
+  // The background sits on a plane behind the cloud, fixed in the world: zooming moves the camera towards it
+  // (it grows, a little less than the cards, since it's further away) and flying sideways slides it.
+  // Turning the web doesn't move it, like turning an object in front of a wall.
+  reportBackdrop() {
+    const point = this.backdropPoint.set(0, 0, -BACKDROP_DEPTH).project(this.camera);
+    const zoom = (HOME_DIST + BACKDROP_DEPTH) / Math.max(1, this.camera.position.z + BACKDROP_DEPTH);
+    this.onView({
+      x: (point.x + 1) / 2 * this.container.clientWidth,
+      y: (1 - point.y) / 2 * this.container.clientHeight,
+      zoom,
+    });
   }
 }

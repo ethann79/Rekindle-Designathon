@@ -1,6 +1,8 @@
 // Everything the artist owns: their ideas, places, tags (which ideas carry which tag) and where each idea
 // floats in the cloud. Tags and groupings are only ever made by the user, never automatically.
-// Saved in this browser's localStorage so work survives a reload; reset() goes back to the sample data.
+// Saved in this browser's localStorage (under its own key, so the demo and the artist's own canvas stay
+// apart) so work survives a reload; reset() goes back to the sample data. With storage: null nothing is
+// saved, which is how the demo stays the same every time the app opens.
 // When the sample data changes (seed.version), saved work moves onto the new sample and keeps only the
 // ideas the artist added themselves.
 
@@ -12,7 +14,7 @@ export const LANGS = ['en', 'zh', 'fr', 'other'];
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const STORAGE_KEY = 'animus.v2';
+const STORAGE_KEY = 'animus.v2'; // where the collection lived before there was a separate demo
 const OLD_TAG_KEYS = ['animus.tags.v1', 'pointcloud.tags.v1']; // tag edits for a sample that no longer exists
 const PHOTO_PATH = /^assets\/[\w-]+(\/[\w-]+)*\.(jpe?g|png|webp)$/i; // a location photo shipped with the app
 
@@ -74,8 +76,41 @@ function cleanIdea(raw, placeIds) {
   };
 }
 
+// Whether this browser has a collection saved under the key.
+export function hasSaved(key) {
+  try {
+    return browserStorage()?.getItem(key) != null;
+  } catch {
+    return false;
+  }
+}
+
+// Before the demo was separate, the ideas people added lived next to the sample in STORAGE_KEY. Moves those
+// ideas (with their tags and places) into the artist's own canvas at toKey, then clears the old copy.
+// Does nothing if that canvas already exists or the browser won't save. Returns how many ideas moved.
+export function adoptOwnIdeas(toKey, { fromKey = STORAGE_KEY, storage = browserStorage() } = {}) {
+  if (!storage) return 0;
+  try {
+    const raw = storage.getItem(fromKey);
+    if (raw === null || storage.getItem(toKey) !== null) return 0;
+    const data = JSON.parse(raw);
+    const own = (Array.isArray(data?.ideas) ? data.ideas : []).filter((d) => typeof d?.id === 'string' && d.id.startsWith('idea-'));
+    if (own.length) {
+      // Saved without a sample version, so the canvas sorts it out on load: it keeps only these ideas.
+      delete data.seed;
+      storage.setItem(toKey, JSON.stringify(data));
+    }
+    storage.removeItem(fromKey);
+    OLD_TAG_KEYS.forEach((k) => storage.removeItem(k));
+    return own.length;
+  } catch {
+    return 0;
+  }
+}
+
 // seed: { version, tags, places, ideas } sample data. palette: colours handed out to new tags.
-export function createStore({ seed, palette, storage = browserStorage() }) {
+// key: where in localStorage this collection is saved.
+export function createStore({ seed, palette, storage = browserStorage(), key = STORAGE_KEY }) {
   const seedVersion = seed.version ?? 1;
   const listeners = new Set();
   let ideas = []; // in the order they were added
@@ -171,7 +206,7 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
   function load() {
     if (!storage) return false;
     try {
-      const raw = storage.getItem(STORAGE_KEY);
+      const raw = storage.getItem(key);
       if (raw === null) return false;
       const data = JSON.parse(raw);
       if (!data || data.v !== 2 || !Array.isArray(data.ideas) || !Array.isArray(data.places)) return false;
@@ -213,7 +248,7 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
   function save() {
     if (!storage) return false;
     try {
-      storage.setItem(STORAGE_KEY, JSON.stringify({
+      storage.setItem(key, JSON.stringify({
         v: 2,
         seed: seedVersion,
         ideas,
@@ -260,8 +295,9 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
   function tagList() {
     const counts = new Map();
     for (const keys of assign.values()) keys.forEach((k) => counts.set(k, (counts.get(k) || 0) + 1));
+    // order: when the tag was first used (tags keep it across reloads), e.g. for handing out colours.
     return [...tagMap.values()]
-      .map((t) => ({ ...t, count: counts.get(t.key) || 0 }))
+      .map((t, order) => ({ ...t, order, count: counts.get(t.key) || 0 }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }
 
@@ -386,10 +422,12 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
     },
 
     // ---------- everything ----------
+    // Saves now, even with nothing in it (so a brand new, empty canvas is still there after a reload).
+    // Returns false if the browser refused.
+    persist: () => save(),
     reset() {
       try {
-        storage?.removeItem(STORAGE_KEY);
-        OLD_TAG_KEYS.forEach((k) => storage?.removeItem(k));
+        storage?.removeItem(key);
       } catch {
         // ignore
       }
