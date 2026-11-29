@@ -278,7 +278,10 @@ function renderTimeline() {
   const current = past ? viewDate : timeStops[timeStops.length - 1];
   const index = timeStops.indexOf(current);
   timeTrack.style.setProperty('--t', timeFraction(current));
-  $('#time-ticks').replaceChildren(...timeStops.slice(0, -1).map(date => {
+  // Dots for each day with ideas, except right next to the grip, where they'd crowd it.
+  const span = Math.max(1, timeTrack.clientHeight - 12);
+  const nearGrip = date => Math.abs(timeFraction(date) - timeFraction(current)) * span < 7;
+  $('#time-ticks').replaceChildren(...timeStops.slice(0, -1).filter(date => !nearGrip(date)).map(date => {
     const tick = document.createElement('i');
     tick.style.setProperty('--t', timeFraction(date));
     if (date <= current) tick.className = 'past';
