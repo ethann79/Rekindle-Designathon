@@ -27,6 +27,18 @@
     <nav id="quick" aria-label="Browse collection"></nav>
   </div>
   <button id="recenter" aria-label="Recenter the web" title="Recenter"><img src="assets/icons/recenter.svg" alt=""></button>
+  <nav id="timeline" aria-label="Timeline" hidden>
+    <span class="time-end">Now</span>
+    <div id="time-track" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Show the web as it was on">
+      <span class="time-rail"><span class="time-fill"></span></span>
+      <span id="time-ticks"></span>
+      <span class="time-thumb"></span>
+      <span id="time-label"></span>
+    </div>
+    <span class="time-end" id="time-start"></span>
+    <button id="time-play" aria-label="Replay your web over time" title="Replay"><img src="assets/icons/play.svg" alt=""></button>
+  </nav>
+  <button id="back-to-now" hidden><img src="assets/icons/recent.svg" alt="">Back to now</button>
   <button id="add-open" class="primary"><img src="assets/icons/plus.svg" alt="">Add idea</button>
   <div id="tip" hidden></div>
   <div id="notice" role="status"></div>
