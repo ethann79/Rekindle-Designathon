@@ -39,14 +39,42 @@ function browserStorage() {
   }
 }
 
-// A place, with the photo taken there if it has one.
+// A place: its name, and optionally a photo of it and a description of what it's like. photo is a photo
+// shipped with the app (the demo's places); image is one the artist added (a small JPEG, as a data URL).
+const PLACE_IMAGE_MAX = 1_500_000;
+const placeImage = (value) => (typeof value === 'string' && value.startsWith('data:image/') && value.length <= PLACE_IMAGE_MAX ? value : null);
 function cleanPlace(raw) {
   if (!raw || typeof raw.id !== 'string' || !raw.id) return null;
   const name = cleanLine(raw.name, 40);
   if (!name) return null;
   const place = { id: raw.id.slice(0, 80), name };
   if (typeof raw.photo === 'string' && PHOTO_PATH.test(raw.photo)) place.photo = raw.photo;
+  const image = placeImage(raw.image);
+  if (image) place.image = image;
+  const description = typeof raw.description === 'string' ? cleanBlock(raw.description, 600) : '';
+  if (description) place.description = description;
   return place;
+}
+
+// Sets a place's description and/or photo ({ description, image }); returns whether anything changed.
+// A description of '' clears it; an image is only ever replaced, not removed.
+function applyPlaceDetails(place, details) {
+  if (!place || !details) return false;
+  let changed = false;
+  if (typeof details.description === 'string') {
+    const description = cleanBlock(details.description, 600);
+    if (description !== (place.description || '')) {
+      if (description) place.description = description;
+      else delete place.description;
+      changed = true;
+    }
+  }
+  const image = placeImage(details.image);
+  if (image && image !== place.image) {
+    place.image = image;
+    changed = true;
+  }
+  return changed;
 }
 
 const validPosition = (p) => Array.isArray(p) && p.length === 3 && p.every((v) => typeof v === 'number' && Number.isFinite(v));
@@ -190,11 +218,13 @@ export function createStore({ seed, palette, storage = browserStorage(), key = S
     const own = ideas.filter((d) => d.id.startsWith('idea-') && !seedIds.has(d.id)).map((d) => ({
       idea: d,
       tags: (assign.get(d.id) || []).map((k) => tagMap.get(k)).filter(Boolean),
-      place: places.find((p) => p.id === d.place)?.name || '',
+      place: places.find((p) => p.id === d.place) || null,
     }));
     seedState();
     for (const { idea, tags, place } of own) {
-      const placeId = place ? createPlace(place)?.id || '' : '';
+      const kept = place ? createPlace(place.name) : null;
+      if (kept && place) applyPlaceDetails(kept, { description: kept.description ? undefined : place.description, image: place.image });
+      const placeId = kept?.id || '';
       setIdeas([...ideas, { ...idea, place: placeId }]);
       assign.set(idea.id, [...new Set(tags.map((t) => ensureTag(t.name, t.color)?.key).filter(Boolean))]);
       positions.set(idea.id, positionFor(idea.id));
@@ -322,9 +352,14 @@ export function createStore({ seed, palette, storage = browserStorage(), key = S
 
     // input: { type, title, caption, body, place (id), placeName (creates a place), date, feeling, lang, image, tags: [names] }
     // Returns the new idea's id, or null if it has no title.
+    // placeDetails: { description, image } for the idea's place (see applyPlaceDetails).
     addIdea(input) {
       let placeId = input.place;
-      if (input.placeName) placeId = createPlace(input.placeName)?.id || '';
+      if (input.placeName) {
+        const place = createPlace(input.placeName);
+        applyPlaceDetails(place, input.placeDetails);
+        placeId = place?.id || '';
+      }
       const idea = cleanIdea({ ...input, id: newId('idea'), place: placeId }, placeIds());
       if (!idea) return null;
       setIdeas([...ideas, idea]);
@@ -335,22 +370,32 @@ export function createStore({ seed, palette, storage = browserStorage(), key = S
       return idea.id;
     },
 
-    updateIdea(id, { title, caption, body, placeName, tags }) {
+    updateIdea(id, { title, caption, body, placeName, tags, placeDetails }) {
       const current = byId.get(id);
       if (!current) return;
+      const place = createPlace(placeName);
+      const placeChanged = applyPlaceDetails(place, placeDetails);
       const updated = {
         ...current,
         title: cleanLine(title, 120) || current.title,
         caption: cleanLine(caption, 120),
         body: cleanBlock(body, 2000),
-        place: createPlace(placeName)?.id || '',
+        place: place?.id || '',
       };
       const keys = [...new Set(tags.map(name => ensureTag(name)?.key).filter(Boolean))];
       const oldKeys = assign.get(id) || [];
       if (updated.title === current.title && updated.caption === current.caption &&
           updated.body === current.body && updated.place === current.place &&
-          keys.length === oldKeys.length && keys.every((key, i) => key === oldKeys[i])) return;
+          keys.length === oldKeys.length && keys.every((key, i) => key === oldKeys[i])) {
+        if (placeChanged) changed(); // only the place's photo or description
+        return;
+      }
       recordEdit(updated, keys);
+    },
+
+    // Changes a place's photo and/or description ({ description, image }).
+    updatePlace(id, details) {
+      if (applyPlaceDetails(places.find((p) => p.id === id), details)) changed();
     },
 
     // Removes an idea and returns everything needed to put it back (see restoreIdea).

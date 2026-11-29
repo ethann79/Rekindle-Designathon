@@ -72,6 +72,13 @@
         <label>Tags<input class="field" id="tags" placeholder="Light, texture, colour" maxlength="180" aria-describedby="tag-hint"></label>
         <small id="tag-hint">Separate tags with commas.</small>
         <label>Location<input class="field" id="location" placeholder="Add a place" list="known-places" maxlength="40"></label>
+        <div id="place-fields" class="place-details" hidden>
+          <p class="place-heading">About this place</p>
+          <div class="place-row">
+            <label class="upload place-upload"><img id="place-preview" alt="" hidden><span id="place-prompt">Add a photo</span><input type="file" id="place-file" accept="image/*" aria-label="Photo of this place"></label>
+            <textarea id="place-description" class="field" rows="3" maxlength="600" placeholder="What is this place like?" aria-label="About this place"></textarea>
+          </div>
+        </div>
       </div>
       <p class="capture-date">Date added · <time id="capture-date"></time></p>
       <div class="actions"><button type="button" data-close class="secondary">Cancel</button><button class="primary" id="save" disabled>Save idea</button></div>
@@ -94,6 +101,14 @@
       <label>Caption<input id="idea-caption" class="inline-field" maxlength="120" placeholder="Add a caption"></label>
       <label>Content<textarea id="idea-body" class="inline-field" rows="2" maxlength="2000" placeholder="Add your thoughts"></textarea></label>
       <label>Location<input id="idea-location" class="inline-field" list="known-places" maxlength="40" placeholder="Add a place"></label>
+      <div id="idea-place" class="place-details" hidden>
+        <p class="place-heading">About this place</p>
+        <div class="place-row">
+          <label class="upload place-upload"><img id="idea-place-preview" alt="" hidden><span id="idea-place-prompt">Add a photo</span><input type="file" id="idea-place-file" accept="image/*" aria-label="Photo of this place"></label>
+          <textarea id="idea-place-description" class="inline-field" rows="3" maxlength="600" placeholder="What is this place like?" aria-label="About this place"></textarea>
+        </div>
+        <input id="idea-place-image" hidden>
+      </div>
       <div>
         <label for="idea-tag-input">Tags</label>
         <div id="tag-tools"><div id="idea-tags"></div><button id="edit-tags">Edit tags</button></div>

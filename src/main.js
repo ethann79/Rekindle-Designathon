@@ -35,7 +35,44 @@ const drafts = new Map();
 const editFields = {
   title: $('#idea-title'), caption: $('#idea-caption'), body: $('#idea-body'),
   placeName: $('#idea-location'), tags: tagInput,
+  // About the idea's place: its description, and a new photo of it (a data URL) when one was chosen.
+  placeDescription: $('#idea-place-description'), placeImage: $('#idea-place-image'),
 };
+let placePhoto = null, placeTouched = false; // the add-idea form's place photo, and whether it was edited
+let readerPlaceEdited = false; // the reader's place description or photo was changed by hand
+
+// A place's photo: one the artist added, or the one shipped with the demo.
+const placeImageOf = place => place?.image || place?.photo || null;
+// The place with this name (any capitalisation), if there is one.
+function placeNamed(name) {
+  const key = name.trim().toLocaleLowerCase();
+  return key ? store.places().find(place => place.name.toLocaleLowerCase() === key) || null : null;
+}
+function showPlaceTile(img, prompt, src, text = 'Add a photo') {
+  img.hidden = !src;
+  if (src) img.src = src;
+  else img.removeAttribute('src');
+  prompt.hidden = Boolean(src);
+  prompt.textContent = text;
+}
+
+// Photos are shrunk to at most 720px and saved as JPEG, so many fit in the browser's storage.
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, 720 / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', .82);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 const dateFormatter = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium'});
 const editFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const formatDay = iso => dateFormatter.format(new Date(iso + 'T12:00:00'));
@@ -111,13 +148,16 @@ function renderTags(id) {
 
 function renderEditor(idea) {
   editFields.title.setCustomValidity('');
-  const saved = { ...idea, placeName: placeName(idea), tags: store.tagsOf(idea.id).map(t => t.name).join(', ') };
+  const saved = { ...idea, placeName: placeName(idea), tags: store.tagsOf(idea.id).map(t => t.name).join(', '),
+    placeDescription: store.place(idea.place)?.description || '', placeImage: '' };
   const draft = drafts.get(idea.id);
   for (const [key, field] of Object.entries(editFields)) {
     field.defaultValue = saved[key];
     field.value = draft ? draft[key] : saved[key];
   }
   $('#reader-actions').hidden = !draft;
+  readerPlaceEdited = Boolean(draft) && (draft.placeDescription !== saved.placeDescription || Boolean(draft.placeImage));
+  renderReaderPlace();
   tagInput.hidden = tagInput.value === tagInput.defaultValue;
   $('#tag-tools').hidden = !tagInput.hidden;
   renderTags(idea.id);
@@ -148,7 +188,8 @@ $('#save-edits').onclick = () => {
     editFields.title.reportValidity();
     return;
   }
-  store.updateIdea(readerId, { ...draft, tags: draft.tags.split(',') });
+  store.updateIdea(readerId, { ...draft, tags: draft.tags.split(','),
+    placeDetails: { description: draft.placeDescription, image: draft.placeImage || null } });
   finishEditing();
 };
 $('#discard-edits').onclick = finishEditing;
@@ -156,7 +197,7 @@ function finishEditing() {
   drafts.delete(readerId);
   const idea = store.idea(readerId);
   renderEditor(idea);
-  if (idea.place !== $('#detail-image').dataset.place) showPhoto(idea);
+  showPhoto(idea); // the place, or its photo, may have changed
   $('#reader-heading').focus({ preventScroll: true });
 }
 
@@ -170,7 +211,7 @@ function renderEdited(idea) {
 // The idea's own photo, or else the photo of the place it came from, labelled with that place.
 function showPhoto(idea) {
   const place = store.place(idea.place);
-  const placePhoto = hasPhoto(idea) ? null : place?.photo;
+  const placePhoto = hasPhoto(idea) ? null : placeImageOf(place);
   $('#detail-image').hidden = !hasPhoto(idea) && !placePhoto;
   preview($('#detail-image'), idea, placePhoto);
   $('#detail-image').dataset.place = idea.place;
@@ -498,8 +539,9 @@ function renderSearch() {
     for (const place of store.places().filter(p => places.has(p.id))) {
       const idea = ideas.find(i => i.place === place.id);
       const count = ideas.filter(i => i.place === place.id).length;
-      results.append(resultRow(place.name, count + (count === 1 ? ' idea' : ' ideas'), idea,
-        () => applyFilter({ category, place: place.id, term: place.name }), place.photo));
+      const about = place.description ? ' · ' + place.description.replace(/\s+/g, ' ').slice(0, 70) : '';
+      results.append(resultRow(place.name, count + (count === 1 ? ' idea' : ' ideas') + about, idea,
+        () => applyFilter({ category, place: place.id, term: place.name }), placeImageOf(place)));
     }
   } else {
     if (term) {
@@ -620,6 +662,9 @@ $('#add-open').onclick = () => {
   $('#upload-prompt').textContent = 'Choose a photo';
   memoName = '';
   recording = false;
+  placePhoto = null;
+  placeTouched = false;
+  fillPlaceFields();
   renderMemo();
   setMode('note');
   composer.showModal();
@@ -660,23 +705,65 @@ $('#file').onchange = async event => {
   $('#upload-prompt').hidden = false;
   $('#upload-prompt').textContent = 'Loading photo…';
   updateSave();
-  const url = URL.createObjectURL(file);
   try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
+    const photo = await shrinkPhoto(file);
     if (version !== uploadVersion) return;
-    const scale = Math.min(1, 720 / Math.max(image.width, image.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.width * scale));
-    canvas.height = Math.max(1, Math.round(image.height * scale));
-    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-    selectedPhoto = canvas.toDataURL('image/jpeg', .82);
+    selectedPhoto = photo;
     $('#photo-preview').src = selectedPhoto;
     $('#photo-preview').hidden = false;
     $('#upload-prompt').hidden = true;
   } catch { if (version === uploadVersion) $('#upload-prompt').textContent = 'Choose a different image'; }
-  finally { URL.revokeObjectURL(url); updateSave(); }
+  finally { updateSave(); }
+};
+
+// About this place, in the add-idea form: shown once there's a location. For a place that already has a
+// photo or description they're filled in, until the artist changes them.
+function fillPlaceFields() {
+  const name = $('#location').value.trim();
+  $('#place-fields').hidden = !name;
+  if (placeTouched) return;
+  const place = placeNamed(name);
+  $('#place-description').value = place?.description || '';
+  showPlaceTile($('#place-preview'), $('#place-prompt'), placeImageOf(place));
+}
+$('#location').addEventListener('input', fillPlaceFields);
+$('#place-description').addEventListener('input', () => { placeTouched = true; });
+$('#place-file').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  showPlaceTile($('#place-preview'), $('#place-prompt'), null, 'Loading photo…');
+  try {
+    placePhoto = await shrinkPhoto(file);
+    placeTouched = true;
+    showPlaceTile($('#place-preview'), $('#place-prompt'), placePhoto);
+  } catch {
+    showPlaceTile($('#place-preview'), $('#place-prompt'), placePhoto, 'Choose a different image');
+  }
+};
+
+// About this place, in the reader: the same, saved with the idea's other changes.
+function renderReaderPlace() {
+  const name = $('#idea-location').value.trim();
+  $('#idea-place').hidden = !name;
+  const src = $('#idea-place-image').value || placeImageOf(placeNamed(name));
+  showPlaceTile($('#idea-place-preview'), $('#idea-place-prompt'), src);
+}
+$('#idea-location').addEventListener('input', () => {
+  // A different place: show what's known about it, unless the artist already wrote something here.
+  if (!readerPlaceEdited) $('#idea-place-description').value = placeNamed($('#idea-location').value)?.description || '';
+  renderReaderPlace();
+});
+$('#idea-place-description').addEventListener('input', () => { readerPlaceEdited = true; });
+$('#idea-place-file').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  showPlaceTile($('#idea-place-preview'), $('#idea-place-prompt'), null, 'Loading photo…');
+  try {
+    $('#idea-place-image').value = await shrinkPhoto(file);
+    readerPlaceEdited = true;
+  } catch { /* keep what was there */ }
+  renderReaderPlace();
+  updateDraft();
 };
 capture.onsubmit = event => {
   event.preventDefault();
@@ -686,6 +773,7 @@ capture.onsubmit = event => {
   const title = caption || body || (mode === 'voice' ? memoName : 'Untitled photo');
   store.addIdea({ title: title.slice(0, 120), body, caption, type: mode,
     image: mode === 'photo' ? selectedPhoto : null, placeName: $('#location').value,
+    placeDetails: { description: $('#place-description').value, image: placePhoto },
     tags: $('#tags').value.split(',').map(s => s.trim()).filter(Boolean) });
   composer.close();
 };
