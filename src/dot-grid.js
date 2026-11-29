@@ -4,6 +4,7 @@
 //
 //   const grid = createDotGrid(container, { baseColor: '#dfdbd2', activeColor: '#c9573d' });
 //   grid?.set({ paused: true });   // change any option later
+//   grid?.setView({ x, y, zoom });  // pin the grid to a plane in a 3D scene (see setView below)
 //   grid?.destroy();
 
 const VERTEX = `#version 300 es
@@ -178,7 +179,12 @@ export function createDotGrid(container, options = {}) {
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const view = { width: 0, height: 0, left: 0, top: 0, ratio: 1 };
-  const grid = { count: 0, cols: 1, rows: 1, cell: 1, centerX: 0, centerY: 0, reach: 1 };
+  const grid = { count: 0, cols: 1, rows: 1, firstCol: 0, firstRow: 0, cell: 1, centerX: 0, centerY: 0, reach: 1 };
+  // Added for Animus: where a camera has put the grid (origin in px, and zoom), or null for the
+  // original grid centred on the screen.
+  let lattice = null;
+  const MIN_CELL = 11; // zoomed far out, every other dot drops out before they crowd closer than this
+  const dotScale = () => (lattice ? Math.min(2.2, Math.max(0.6, lattice.zoom)) : 1);
   let rest = new Float32Array(0);
   let offset = new Float32Array(0);
   let velocity = new Float32Array(0);
@@ -196,20 +202,42 @@ export function createDotGrid(container, options = {}) {
 
   const rebuild = () => {
     const { dotSize: size, gap: spacing } = settingsRef.current;
-    const cell = Math.max(2, size + spacing);
-    const cols = Math.max(1, Math.floor((view.width + spacing) / cell));
-    const rows = Math.max(1, Math.floor((view.height + spacing) / cell));
-    const startX = (view.width - (cols * cell - spacing)) / 2 + size / 2;
-    const startY = (view.height - (rows * cell - spacing)) / 2 + size / 2;
+    let cell = Math.max(2, size + spacing);
+    let cols, rows, startX, startY, firstCol = 0, firstRow = 0;
+    let centerX = view.width / 2, centerY = view.height / 2;
+    if (lattice) {
+      // An endless grid on a plane: the spacing follows the zoom, and the dots that cover the screen
+      // (plus a margin) are the ones simulated. Far out, every other dot drops out (then every fourth...).
+      cell *= lattice.zoom;
+      while (cell < MIN_CELL) cell *= 2;
+      firstCol = Math.ceil((-cell - lattice.x) / cell);
+      firstRow = Math.ceil((-cell - lattice.y) / cell);
+      cols = Math.max(1, Math.floor((view.width + cell - lattice.x) / cell) - firstCol + 1);
+      rows = Math.max(1, Math.floor((view.height + cell - lattice.y) / cell) - firstRow + 1);
+      startX = lattice.x + firstCol * cell;
+      startY = lattice.y + firstRow * cell;
+      centerX = lattice.x;
+      centerY = lattice.y;
+    } else {
+      cols = Math.max(1, Math.floor((view.width + spacing) / cell));
+      rows = Math.max(1, Math.floor((view.height + spacing) / cell));
+      startX = (view.width - (cols * cell - spacing)) / 2 + size / 2;
+      startY = (view.height - (rows * cell - spacing)) / 2 + size / 2;
+    }
     const count = cols * rows;
-    rest = new Float32Array(count * 2);
-    offset = new Float32Array(count * 2);
-    velocity = new Float32Array(count * 2);
-    force = new Float32Array(count * 2);
-    next = new Float32Array(count * 2);
-    wave = new Float32Array(count * 4);
-    energy = new Float32Array(count);
-    instances = new Float32Array(count * 6);
+    // Same dots as before (the grid only slid or scaled a little): keep their motion, just move their spots.
+    const same = count === grid.count && cols === grid.cols && firstCol === grid.firstCol && firstRow === grid.firstRow
+      && Math.abs(cell - grid.cell) < cell * 0.5;
+    if (!same) {
+      rest = new Float32Array(count * 2);
+      offset = new Float32Array(count * 2);
+      velocity = new Float32Array(count * 2);
+      force = new Float32Array(count * 2);
+      next = new Float32Array(count * 2);
+      wave = new Float32Array(count * 4);
+      energy = new Float32Array(count);
+      instances = new Float32Array(count * 6);
+    }
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
         const index = (row * cols + col) * 2;
@@ -221,11 +249,14 @@ export function createDotGrid(container, options = {}) {
       count,
       cols,
       rows,
+      firstCol,
+      firstRow,
       cell,
-      centerX: view.width / 2,
-      centerY: view.height / 2,
+      centerX,
+      centerY,
       reach: Math.hypot(view.width, view.height) / 2
     });
+    if (same) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, instanceBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, instances.byteLength, gl.DYNAMIC_DRAW);
   };
@@ -425,7 +456,7 @@ export function createDotGrid(container, options = {}) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(program);
     gl.uniform2f(uniforms.uResolution, view.width, view.height);
-    gl.uniform1f(uniforms.uSize, Math.max(0.5, s.dotSize));
+    gl.uniform1f(uniforms.uSize, Math.max(0.5, s.dotSize * dotScale()));
     gl.uniform1f(uniforms.uSwell, reduced ? 0 : Math.max(0, s.swell));
     gl.uniform1f(uniforms.uStretch, reduced ? 0 : Math.max(0, s.stretch));
     gl.uniform1f(uniforms.uGlow, Math.max(0, s.glow));
@@ -576,6 +607,15 @@ export function createDotGrid(container, options = {}) {
       if (next.dotSize !== undefined || next.gap !== undefined) rebuild();
       render(performance.now());
       wake();
+    },
+    // Pins the grid to a flat plane in a 3D scene: x, y is where the plane's centre lands on screen (px from
+    // the canvas's top left) and zoom how much bigger it looks than at rest. So the dots spread out and grow
+    // as the camera moves closer, and slide when it moves sideways.
+    setView({ x, y, zoom }) {
+      if (lattice && Math.abs(lattice.x - x) < 0.05 && Math.abs(lattice.y - y) < 0.05 && Math.abs(lattice.zoom - zoom) < 1e-4) return;
+      lattice = { x, y, zoom: Math.max(0.05, zoom) };
+      rebuild();
+      if (!raf) render(performance.now());
     },
     destroy,
   };

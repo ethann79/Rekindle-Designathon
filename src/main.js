@@ -222,8 +222,10 @@ reader.addEventListener('keydown', event => {
   }
 });
 
+let dots = null; // the background dot grid, made below
 const scene = new AnimusScene($('#stage'), {
   onSelect: showIdea,
+  onView: view => dots?.setView(view),
   onHover(idea, pointer) {
     const tip = $('#tip');
     tip.hidden = !idea || Boolean(document.querySelector('dialog[open]'));
@@ -616,7 +618,7 @@ renderCanvasSwitch();
 
 // Background: React Bits' DotGrid in the collection's colours. Dots stay a quiet warm grey and light up in
 // the accent where the cursor passes.
-createDotGrid($('#dots'), {
+dots = createDotGrid($('#dots'), {
   baseColor: '#dcd8cf', activeColor: '#c9573d', shape: 'circle', dotSize: 3, gap: 22,
   proximity: 130, strength: 1, bounce: 0.6, tension: 0.4, returnDuration: 0.8,
   shockRadius: 300, shockStrength: 4, swell: 0.8, stretch: 0.5, glow: 0.35, fade: 0.25, intro: true,
