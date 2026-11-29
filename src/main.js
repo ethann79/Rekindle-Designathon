@@ -1,10 +1,20 @@
-import { createStore, today } from './store.js';
+import { adoptOwnIdeas, createStore, hasSaved, today } from './store.js';
 import { seed, slotOf } from './collection.js';
 import { hasPhoto, preview } from './artwork.js';
 import { AnimusScene } from './scene.js';
 
 const $ = selector => document.querySelector(selector);
-const store = createStore({ seed, palette: ['#9c958a', '#a49d8e', '#979889'] });
+const palette = ['#9c958a', '#a49d8e', '#979889'];
+
+// Two collections: the demo (the sample, never saved, so it opens the same way every time) and the artist's
+// own canvas (empty to start, saved in this browser). The app always opens on the demo.
+const CANVAS_KEY = 'animus.canvas.v1';
+const blankCanvas = { version: 'canvas-1', places: [], tags: [], ideas: [] };
+const openCanvas = () => createStore({ seed: blankCanvas, palette, key: CANVAS_KEY });
+const movedIdeas = adoptOwnIdeas(CANVAS_KEY); // ideas added before the demo was separate
+const demo = createStore({ seed, palette, storage: null });
+let mine = hasSaved(CANVAS_KEY) ? openCanvas() : null;
+let store = demo;
 const spotlight = $('#spotlight'), composer = $('#composer'), reader = $('#reader');
 const launcher = $('.launcher');
 const query = $('#query'), capture = $('#capture'), results = $('#matches');
@@ -273,6 +283,7 @@ function sync() {
   scene.setIdeas(ideas, ideas.map(idea => store.positionOf(idea.id)));
   scene.setStrings(store.strings().map(tag => ({ ...tag, members: tag.ids.map(id => indices.get(id)) })));
   $('#known-places').replaceChildren(...store.places().map(place => new Option(place.name)));
+  $('#empty-canvas').hidden = store !== mine || ideas.length > 0;
   if (activeFilter) applyFilter(activeFilter, { keepCamera: true });
 }
 
@@ -550,14 +561,50 @@ for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListene
   const r = dialog.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
 });
-store.subscribe(({ saved, deleted }) => {
-  sync();
-  if (deleted) {
-    notice(saved ? 'Idea deleted' : 'Deleted for this visit only', () => store.restoreIdea(deleted));
-  } else {
-    notice(saved ? 'Idea saved' : 'Saved for this visit only');
+function listen(collection) {
+  collection.subscribe(({ saved, deleted }) => {
+    if (collection !== store) return;
+    sync();
+    const undo = deleted ? () => collection.restoreIdea(deleted) : null;
+    if (collection === demo) notice(deleted ? 'Deleted from the demo' : 'Demo changes reset when you reload', undo);
+    else if (deleted) notice(saved ? 'Idea deleted' : 'Deleted for this visit only', undo);
+    else notice(saved ? 'Idea saved' : 'Saved for this visit only');
+  });
+}
+listen(demo);
+if (mine) listen(mine);
+
+// Switch between the demo and the artist's own canvas (making the canvas the first time).
+function useCanvas(name) {
+  if (name === 'mine' && !mine) {
+    mine = openCanvas();
+    mine.persist();
+    listen(mine);
   }
-});
+  const next = name === 'mine' ? mine : demo;
+  if (next === store) return;
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  scene.clearSelection();
+  drafts.clear();
+  activeFilter = null;
+  store = next;
+  renderCanvasSwitch();
+  sync();
+  applyFilter(null);
+  if (store === mine && !store.ideas().length) notice('Your canvas is ready. Add your first idea.');
+}
+
+function renderCanvasSwitch() {
+  for (const btn of $('#canvases').children) {
+    const name = btn.dataset.canvas;
+    btn.setAttribute('aria-pressed', (name === 'mine') === (store === mine));
+    if (name === 'mine') btn.replaceChildren(...(mine ? ['Your canvas'] : [icon('plus'), 'New canvas']));
+  }
+  $('#stage').setAttribute('aria-label', store === demo ? 'Demo collection' : 'Your canvas');
+}
+for (const btn of $('#canvases').children) btn.onclick = () => useCanvas(btn.dataset.canvas);
+renderCanvasSwitch();
+if (movedIdeas) notice(`Your ${movedIdeas === 1 ? 'idea is' : movedIdeas + ' ideas are'} in Your canvas now`);
 // Canvas text needs the actual face loaded before the note textures are painted.
 await Promise.race([
   document.fonts.load('italic 15px "Instrument Serif"').catch(() => {}),

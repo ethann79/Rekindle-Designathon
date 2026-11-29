@@ -12,7 +12,17 @@
 </head>
 <body>
   <main id="stage" aria-label="Your spatial collection"></main>
-  <header class="identity"><h1>animus</h1></header>
+  <header class="identity">
+    <h1>animus</h1>
+    <nav id="canvases" aria-label="Collection">
+      <button data-canvas="demo" aria-pressed="true">Demo</button>
+      <button data-canvas="mine" aria-pressed="false">New canvas</button>
+    </nav>
+  </header>
+  <section id="empty-canvas" hidden>
+    <h2>Your canvas is empty</h2>
+    <p>Add notes, photos and voice memos. Give them tags, and ideas that share a tag connect into your own 3D web.</p>
+  </section>
   <div class="launcher intro">
     <button id="search-open" class="search-field" aria-label="Search your ideas" aria-haspopup="dialog" aria-controls="spotlight"><img src="assets/icons/search.svg" alt=""><span>Search your ideas…</span></button>
     <button id="clear-filter" hidden>Clear search</button>

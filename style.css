@@ -19,6 +19,12 @@ h1, h2, p { margin: 0; }
 #stage canvas { display: block; }
 .identity { position: fixed; top: 28px; left: clamp(20px, 2.5vw, 38px); pointer-events: none; }
 .identity h1 { font-size: 26px; font-weight: 700; letter-spacing: -.055em; color: var(--accent); }
+#canvases { pointer-events: auto; width: max-content; margin-top: 12px; padding: 3px; gap: 2px; background: white; border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); }
+#canvases button { min-height: 30px; padding: 4px 13px; font-size: 12.5px; gap: 6px; }
+#canvases img { width: 14px; height: 14px; }
+#empty-canvas { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 48px)); text-align: center; pointer-events: none; }
+#empty-canvas h2 { font: italic 400 34px/1.1 "Instrument Serif", Georgia, serif; letter-spacing: -.01em; }
+#empty-canvas p { margin-top: 10px; color: var(--muted); font-size: 14px; }
 .launcher { --intro-time: 3.2s; pointer-events: none; position: fixed; top: 28px; width: min(560px, 55vw); left: 50%; transform: translateX(-50%); }
 .search-field { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 22px; }
 #search-open { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0; pointer-events: auto; margin: 0 auto; width: 44px; min-height: 44px; padding: 0 11px; color: var(--muted); background: white; border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow); text-align: left; }
@@ -177,6 +183,7 @@ body { --reader-width: clamp(316px, 28vw, 448px); }
 }
 @media (max-width: 700px) {
   #reader { width: min(380px, 88vw); inset: 8px 8px 82px auto; }
+  #canvases { position: fixed; top: 15px; right: 12px; margin: 0; }
 }
 #notice, #tip { position: fixed; pointer-events: none; border-radius: 12px; color: var(--ink); padding: 7px 12px; background: white; box-shadow: var(--shadow); font-size: 12px; }
 #notice { bottom: 112px; left: 50%; transform: translateX(-50%); }
