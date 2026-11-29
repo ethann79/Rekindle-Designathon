@@ -3,7 +3,7 @@ import { seed, slotOf } from './collection.js';
 import { hasPhoto, preview } from './artwork.js';
 import { AnimusScene } from './scene.js';
 import { SquishSwitch } from './squish-switch.js';
-import { createDotGrid } from './dot-grid.js';
+import { createDither } from './dither.js';
 
 const $ = selector => document.querySelector(selector);
 const palette = ['#9c958a', '#a49d8e', '#979889'];
@@ -222,10 +222,10 @@ reader.addEventListener('keydown', event => {
   }
 });
 
-let dots = null; // the background dot grid, made below
+let backdrop = null; // the dithered background, made below
 const scene = new AnimusScene($('#stage'), {
   onSelect: showIdea,
-  onView: view => dots?.setView(view),
+  onView: view => backdrop?.setView(view),
   onHover(idea, pointer) {
     const tip = $('#tip');
     tip.hidden = !idea || Boolean(document.querySelector('dialog[open]'));
@@ -616,12 +616,13 @@ function renderCanvasSwitch() {
 }
 renderCanvasSwitch();
 
-// Background: React Bits' DotGrid in the collection's colours. Dots stay a quiet warm grey and light up in
-// the accent where the cursor passes.
-dots = createDotGrid($('#dots'), {
-  baseColor: '#dcd8cf', activeColor: '#c9573d', shape: 'circle', dotSize: 3, gap: 22,
-  proximity: 130, strength: 1, bounce: 0.6, tension: 0.4, returnDuration: 0.8,
-  shockRadius: 300, shockStrength: 4, swell: 0.8, stretch: 0.5, glow: 0.35, fade: 0.25, intro: true,
+// Background: React Bits' Dither, in the paper tones of the cards (from the page colour to the greige of the
+// note cards), slowly drifting. The cursor clears a little patch of paper and a click sends a ring out.
+backdrop = createDither($('#backdrop'), {
+  palette: ['#faf9f6', '#f4f0ea', '#ece6dc', '#e3dccf'],
+  ditherMode: 'bayer', pixelSize: 3, scale: 1,
+  waveSpeed: 0.03, waveFrequency: 3, waveAmplitude: 0.3, contrast: 1, brightness: 0,
+  mouseEffect: 'erase', mouseRadius: 0.22, mouseStrength: 1, trail: 0.5, clickRipple: true, intro: true,
 });
 if (movedIdeas) notice(`Your ${movedIdeas === 1 ? 'idea is' : movedIdeas + ' ideas are'} in Your canvas now`);
 // Canvas text needs the actual face loaded before the note textures are painted.

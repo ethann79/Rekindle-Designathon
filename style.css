@@ -231,9 +231,9 @@ body { --reader-width: clamp(316px, 28vw, 448px); }
 .memo-upload:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .memo-upload:has(:disabled) { opacity: .45; }
 
-/* Background: the React Bits dot grid, behind the 3D web (its canvas is transparent). */
-#dots { position: fixed; inset: 0; pointer-events: none; }
-.dot-grid__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+/* Background: React Bits' Dither, behind the 3D web (its canvas is transparent). */
+#backdrop { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.dither-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 
 /* Demo switch: the React Bits SquishSwitch. On is the demo, off is your own canvas. */
 .squish-switch-root { display: inline-flex; align-items: center; gap: 9px; }
