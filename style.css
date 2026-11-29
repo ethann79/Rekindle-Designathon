@@ -118,7 +118,7 @@ dialog[open] { animation: arrive .22s ease-out; }
 }
 /* The shared glass gradient is tuned for small round controls; stretched down the tall timeline its top
    turns whiter than the buttons. Same glass (border, blur, shadows), at their even overall tone. */
-#timeline { background: linear-gradient(rgb(255 255 255 / 58%), rgb(255 255 255 / 52%)); }
+#timeline { background: linear-gradient(rgb(255 255 255 / 40%), rgb(250 250 247 / 34%)); }
 body:has(#spotlight[open]) .launcher { opacity: 0; }
 #spotlight {
   width: min(620px, calc(100vw - 28px)); inset: 28px 0 auto; margin: 0 auto;
