@@ -80,18 +80,18 @@ body.in-past #add-open { opacity: 0; visibility: hidden; translate: 0 14px; }
 .time-end { color: var(--muted); font-size: 13px; font-weight: 500; line-height: 1; transition: color .2s; }
 body:not(.in-past) .time-end:first-child { color: var(--ink); } /* "Now" is where you are */
 #time-track { position: relative; flex: 1; width: 100%; cursor: pointer; touch-action: none; outline: none; }
-/* Built like the Demo switch, stood upright and stretched: the same warm grey track and accent fill, with
-   the same white thumb sitting inside it. Below the thumb is the time already shown. */
+/* The Demo switch's colours, stood upright: a warm grey track that fills with the accent, like a level.
+   There's no knob; the top of the fill is the handle, marked by a short white grip. Now fills it all. */
 .time-rail { position: absolute; left: 50%; top: 0; bottom: 0; width: 24px; translate: -50% 0; border-radius: 12px; background: #dcd9d1; overflow: hidden; }
-.time-fill { position: absolute; left: 0; right: 0; bottom: 0; height: calc(12px + var(--t, 1) * (100% - 24px)); background: var(--accent); }
+.time-fill { position: absolute; left: 0; right: 0; bottom: 0; height: calc(12px + var(--t, 1) * (100% - 12px)); background: var(--accent); }
 /* Days with ideas: white dots in the accent, grey ones in the grey. */
-#time-ticks { position: absolute; left: 50%; top: 12px; bottom: 12px; pointer-events: none; }
-#time-ticks i { position: absolute; left: 0; bottom: calc(var(--t) * 100%); width: 3px; height: 3px; translate: -50% 50%; border-radius: 50%; background: #b9b4aa; }
+#time-ticks { position: absolute; left: 50%; top: 0; bottom: 0; pointer-events: none; }
+#time-ticks i { position: absolute; left: 0; bottom: calc(6px + var(--t) * (100% - 12px)); width: 3px; height: 3px; translate: -50% 50%; border-radius: 50%; background: #b9b4aa; }
 #time-ticks i.past { background: #ffffffb3; }
-.time-thumb, #time-label { position: absolute; bottom: calc(12px + var(--t, 1) * (100% - 24px)); translate: 0 50%; }
-.time-thumb { left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: white; box-shadow: 0 1px 2px #30352f2e; transition: scale .2s; }
-#time-track:hover .time-thumb, #time-track.dragging .time-thumb { scale: 1.06; }
-#time-track:focus-visible .time-thumb { outline: 2px solid var(--accent); outline-offset: 3px; }
+.time-grip, #time-label { position: absolute; bottom: calc(6px + var(--t, 1) * (100% - 12px)); translate: 0 50%; }
+.time-grip { left: 50%; width: 12px; height: 3px; margin-left: -6px; border-radius: 2px; background: white; transition: width .2s, margin .2s; }
+#time-track:hover .time-grip, #time-track.dragging .time-grip { width: 14px; margin-left: -7px; }
+#time-track:focus-visible .time-rail { outline: 2px solid var(--accent); outline-offset: 3px; }
 #time-label { left: calc(100% + 12px); display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 13px; border-radius: 999px; color: var(--ink); font-size: 13px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s; }
 #time-label small { color: var(--muted); font-size: 13px; font-weight: 400; }
 body.in-past #time-label, #time-track:hover #time-label, #time-track:focus-visible #time-label, #time-track.dragging #time-label { opacity: 1; }

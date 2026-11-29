@@ -311,7 +311,7 @@ function stepTime(steps) {
 // The stop closest to a point on the track.
 function timeAtPointer(event) {
   const rect = timeTrack.getBoundingClientRect();
-  const t = Math.max(0, Math.min(1, (rect.bottom - 12 - event.clientY) / Math.max(1, rect.height - 24)));
+  const t = Math.max(0, Math.min(1, (rect.bottom - 6 - event.clientY) / Math.max(1, rect.height - 12)));
   let best = timeStops[0];
   for (const date of timeStops) if (Math.abs(timeFraction(date) - t) < Math.abs(timeFraction(best) - t)) best = date;
   return best;
