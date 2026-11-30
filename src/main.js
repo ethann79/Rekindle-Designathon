@@ -28,6 +28,7 @@ const query = $('#query'), capture = $('#capture'), results = $('#matches');
 const searchSuggestion = $('#show-web');
 const categories = [['Recent', 'recent'], ['Photos', 'photo'], ['Notes', 'note'], ['Places', 'place']];
 let category = 'Recent', mode = 'note', selectedPhoto = null, uploadVersion = 0;
+let placePhoto = null, placeVersion = 0; // the photo of the place, in Add idea
 let memoName = '', recording = false;
 let activeFilter = null, readerThread = null, readerId = null, timer;
 const tagInput = $('#idea-tag-input');
@@ -167,18 +168,36 @@ function renderEdited(idea) {
   time.textContent = idea.editedAt ? editFormatter.format(new Date(idea.editedAt)) : '';
 }
 
-// The idea's own photo, or else the photo of the place it came from, labelled with that place.
-function showPhoto(idea) {
+// Where an idea came to them: the photo the artist took there, or else the sample place's own photo.
+const placePhotoOf = idea => idea.placeImage || store.place(idea.place)?.photo || null;
+
+// The idea's own photo, or else the photo of the place it came from, labelled with that place. An idea with
+// both shows the other one in the corner, and tapping it swaps them.
+function showPhoto(idea, placeFirst = false) {
+  const frame = $('#detail-image');
   const place = store.place(idea.place);
-  const placePhoto = hasPhoto(idea) ? null : place?.photo;
-  $('#detail-image').hidden = !hasPhoto(idea) && !placePhoto;
-  preview($('#detail-image'), idea, placePhoto);
-  $('#detail-image').dataset.place = idea.place;
-  if (!placePhoto) return;
+  const own = hasPhoto(idea), where = placePhotoOf(idea);
+  const big = own && !placeFirst ? null : where; // the place's photo, when that's the one shown large
+  frame.hidden = !own && !where;
+  preview(frame, big ? {} : idea, big);
+  frame.dataset.place = idea.place;
+  if (own && where) {
+    const inset = document.createElement('button');
+    inset.type = 'button';
+    inset.className = 'photo-inset';
+    inset.setAttribute('aria-label', big ? 'Show the idea’s photo' : 'Show the photo of ' + (place?.name || 'where this idea came from'));
+    preview(inset, big ? idea : {}, big ? null : where);
+    inset.onclick = () => {
+      showPhoto(store.idea(idea.id) || idea, !big);
+      frame.querySelector('.photo-inset')?.focus();
+    };
+    frame.append(inset);
+  }
+  if (!big || !place) return;
   const label = document.createElement('span');
   label.className = 'place-label';
   label.append(icon('place'), place.name);
-  $('#detail-image').append(label);
+  frame.append(label);
 }
 
 function showIdea(idea) {
@@ -498,8 +517,9 @@ function renderSearch() {
     for (const place of store.places().filter(p => places.has(p.id))) {
       const idea = ideas.find(i => i.place === place.id);
       const count = ideas.filter(i => i.place === place.id).length;
+      const photo = place.photo || ideas.find(i => i.place === place.id && i.placeImage)?.placeImage;
       results.append(resultRow(place.name, count + (count === 1 ? ' idea' : ' ideas'), idea,
-        () => applyFilter({ category, place: place.id, term: place.name }), place.photo));
+        () => applyFilter({ category, place: place.id, term: place.name }), photo));
     }
   } else {
     if (term) {
@@ -618,6 +638,8 @@ $('#add-open').onclick = () => {
   $('#photo-preview').removeAttribute('src');
   $('#upload-prompt').hidden = false;
   $('#upload-prompt').textContent = 'Choose a photo';
+  placeVersion++;
+  setPlacePhoto(null);
   memoName = '';
   recording = false;
   renderMemo();
@@ -651,6 +673,21 @@ $('#memo-file').onchange = event => {
   renderMemo();
 };
 $('#writing').oninput = updateSave;
+// Photos are shrunk to 720px on their long side, so plenty of them fit in the browser's storage.
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, 720 / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', .82);
+  } finally { URL.revokeObjectURL(url); }
+}
 $('#file').onchange = async event => {
   const file = event.target.files[0];
   if (!file) return;
@@ -660,23 +697,43 @@ $('#file').onchange = async event => {
   $('#upload-prompt').hidden = false;
   $('#upload-prompt').textContent = 'Loading photo…';
   updateSave();
-  const url = URL.createObjectURL(file);
   try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
+    const photo = await shrinkPhoto(file);
     if (version !== uploadVersion) return;
-    const scale = Math.min(1, 720 / Math.max(image.width, image.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.width * scale));
-    canvas.height = Math.max(1, Math.round(image.height * scale));
-    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-    selectedPhoto = canvas.toDataURL('image/jpeg', .82);
+    selectedPhoto = photo;
     $('#photo-preview').src = selectedPhoto;
     $('#photo-preview').hidden = false;
     $('#upload-prompt').hidden = true;
   } catch { if (version === uploadVersion) $('#upload-prompt').textContent = 'Choose a different image'; }
-  finally { URL.revokeObjectURL(url); updateSave(); }
+  finally { updateSave(); }
+};
+
+// The photo of the place where the idea came to them, under Location. Optional, in every format.
+function setPlacePhoto(src, prompt = 'Add a photo of this place') {
+  placePhoto = src;
+  $('#place-preview').hidden = !src;
+  if (src) $('#place-preview').src = src;
+  else $('#place-preview').removeAttribute('src');
+  $('#place-prompt').hidden = Boolean(src);
+  $('#place-prompt-text').textContent = prompt;
+  $('#remove-place-photo').hidden = !src;
+  $('#place-file').setAttribute('aria-label', src ? 'Change the photo of this place' : 'Add a photo of this place');
+}
+$('#place-file').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const version = ++placeVersion;
+  setPlacePhoto(null, 'Loading photo…');
+  try {
+    const photo = await shrinkPhoto(file);
+    if (version === placeVersion) setPlacePhoto(photo);
+  } catch { if (version === placeVersion) setPlacePhoto(null, 'Choose a different image'); }
+};
+$('#remove-place-photo').onclick = () => {
+  placeVersion++;
+  $('#place-file').value = '';
+  setPlacePhoto(null);
+  $('#place-file').focus();
 };
 capture.onsubmit = event => {
   event.preventDefault();
@@ -685,7 +742,7 @@ capture.onsubmit = event => {
   const caption = $('#caption').value.trim();
   const title = caption || body || (mode === 'voice' ? memoName : 'Untitled photo');
   store.addIdea({ title: title.slice(0, 120), body, caption, type: mode,
-    image: mode === 'photo' ? selectedPhoto : null, placeName: $('#location').value,
+    image: mode === 'photo' ? selectedPhoto : null, placeName: $('#location').value, placeImage: placePhoto,
     tags: $('#tags').value.split(',').map(s => s.trim()).filter(Boolean) });
   composer.close();
 };

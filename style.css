@@ -165,6 +165,16 @@ textarea { min-height: 150px; resize: vertical; }
 .upload { display: grid; place-items: center; min-height: 150px; background: var(--paper); border: 1px dashed #ccc6bc; border-radius: 12px; cursor: pointer; position: relative; overflow: hidden; color: var(--muted); }
 .upload input { position: absolute; inset: 0; cursor: pointer; width: 100%; height: 100%; opacity: 0; }
 .upload img { width: 100%; height: 160px; object-fit: cover; }
+/* The photo of the place, under the Location field: a slim tile until a photo is chosen. */
+.place-photo { position: relative; margin-top: 8px; }
+#details .place-photo .upload { display: flex; align-items: center; justify-content: center; min-height: 56px; margin: 0; font-size: 14px; }
+#details .place-photo .upload:has(#place-preview:not([hidden])) { border-style: solid; border-color: var(--line); }
+#details .place-photo input { margin: 0; }
+#place-preview { height: 140px; }
+#place-prompt { display: flex; align-items: center; gap: 8px; }
+#place-prompt img { width: 16px; height: 16px; }
+#remove-place-photo { position: absolute; top: 10px; right: 10px; padding: 5px 11px; border-radius: 20px; background: rgb(255 255 255 / 92%); box-shadow: var(--shadow); font-size: 12px; }
+#remove-place-photo:hover { background: #fff; }
 #caption { margin-top: 12px; }
 .actions { margin-top: 18px; justify-content: flex-end; }
 .secondary { border: 1px solid var(--line); }
@@ -183,6 +193,10 @@ body { --reader-width: clamp(316px, 28vw, 448px); }
 #reader .image-preview { position: relative; margin-top: 20px; aspect-ratio: 1.39; border-radius: 12px; }
 .place-label { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 20px); padding: 5px 11px 5px 8px; border-radius: 20px; background: rgb(255 255 255 / 92%); box-shadow: var(--shadow); font-size: 12px; white-space: nowrap; overflow: hidden; }
 .place-label img { width: 14px; height: 14px; flex: none; }
+/* An idea with its own photo and a photo of its place: the other one waits in the corner, tap to swap. */
+.photo-inset { position: absolute; right: 10px; bottom: 10px; width: 78px; aspect-ratio: 1.39; padding: 0; border: 2px solid #fff; border-radius: 9px; overflow: hidden; background-color: #eee9de; box-shadow: var(--shadow); transition: transform .2s; }
+.photo-inset:hover { transform: scale(1.04); }
+.image-preview:has(.photo-inset) .place-label { max-width: calc(100% - 108px); }
 .thumb.writing { background-image: url(assets/icons/note.svg); background-position: center; background-size: 16px; }
 #reader-heading { flex: 1; min-width: 0; font: inherit; letter-spacing: normal; }
 #reader-heading:focus { outline: none; }

@@ -72,6 +72,10 @@
         <label>Tags<input class="field" id="tags" placeholder="Light, texture, colour" maxlength="180" aria-describedby="tag-hint"></label>
         <small id="tag-hint">Separate tags with commas.</small>
         <label>Location<input class="field" id="location" placeholder="Add a place" list="known-places" maxlength="40"></label>
+        <div class="place-photo">
+          <label class="upload"><img id="place-preview" alt="" hidden><span id="place-prompt"><img src="assets/icons/photo.svg" alt=""><span id="place-prompt-text">Add a photo of this place</span></span><input type="file" id="place-file" accept="image/*" aria-label="Add a photo of this place"></label>
+          <button type="button" id="remove-place-photo" aria-label="Remove the photo of this place" hidden>Remove</button>
+        </div>
       </div>
       <p class="capture-date">Date added · <time id="capture-date"></time></p>
       <div class="actions"><button type="button" data-close class="secondary">Cancel</button><button class="primary" id="save" disabled>Save idea</button></div>
