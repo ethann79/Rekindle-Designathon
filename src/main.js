@@ -149,6 +149,7 @@ function showPhoto(idea) {
   $('#detail-image').hidden = !hasPhoto(idea) && !placePhoto;
   preview($('#detail-image'), idea, placePhoto);
   $('#detail-image').dataset.place = idea.place;
+  $('#add-photo').hidden = hasPhoto(idea);
   if (!placePhoto) return;
   const label = document.createElement('span');
   label.className = 'place-label';
@@ -506,6 +507,46 @@ $('#memo-file').onchange = event => {
   renderMemo();
 };
 $('#writing').oninput = updateSave;
+// Shrinks a chosen image to at most 720px on its longest side, as a JPEG data: URL.
+async function readPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, 720 / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', .82);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// Ideas saved without a photo can get one later from the reader.
+$('#add-photo-file').onchange = async event => {
+  const file = event.target.files[0], id = readerId;
+  event.target.value = '';
+  if (!file || !id) return;
+  const label = $('#add-photo span');
+  $('#add-photo').setAttribute('aria-busy', 'true');
+  label.textContent = 'Loading photo…';
+  try {
+    const image = await readPhoto(file);
+    store.setPhoto(id, image);
+    if (readerId === id) {
+      const idea = store.idea(id);
+      showPhoto(idea);
+      $('#idea-meta').textContent = kindName(idea);
+      renderEdited(idea);
+    }
+  } catch { notice('Choose a different image'); }
+  finally {
+    $('#add-photo').removeAttribute('aria-busy');
+    label.textContent = 'Add photo';
+  }
+};
+
 $('#file').onchange = async event => {
   const file = event.target.files[0];
   if (!file) return;
@@ -515,23 +556,15 @@ $('#file').onchange = async event => {
   $('#upload-prompt').hidden = false;
   $('#upload-prompt').textContent = 'Loading photo…';
   updateSave();
-  const url = URL.createObjectURL(file);
   try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
+    const photo = await readPhoto(file);
     if (version !== uploadVersion) return;
-    const scale = Math.min(1, 720 / Math.max(image.width, image.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.width * scale));
-    canvas.height = Math.max(1, Math.round(image.height * scale));
-    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-    selectedPhoto = canvas.toDataURL('image/jpeg', .82);
+    selectedPhoto = photo;
     $('#photo-preview').src = selectedPhoto;
     $('#photo-preview').hidden = false;
     $('#upload-prompt').hidden = true;
   } catch { if (version === uploadVersion) $('#upload-prompt').textContent = 'Choose a different image'; }
-  finally { URL.revokeObjectURL(url); updateSave(); }
+  finally { updateSave(); }
 };
 capture.onsubmit = event => {
   event.preventDefault();

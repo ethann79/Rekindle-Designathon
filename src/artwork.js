@@ -87,7 +87,7 @@ export function nodeArt(idea, ready) {
   canvas.width = Math.round(300 * w / h);
   canvas.height = 300;
   const ctx = canvas.getContext('2d'), width = canvas.width, height = canvas.height;
-  if (isWriting(idea)) {
+  if (isWriting(idea) && !idea.image) {
     drawWriting(ctx, index, width, height);
     return canvas;
   }

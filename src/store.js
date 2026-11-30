@@ -317,6 +317,13 @@ export function createStore({ seed, palette, storage = browserStorage() }) {
       recordEdit(updated, keys);
     },
 
+    // Gives an idea a photo (a data: URL) after it was saved without one.
+    setPhoto(id, image) {
+      const current = byId.get(id);
+      if (!current || typeof image !== 'string' || !image.startsWith('data:image/')) return;
+      recordEdit({ ...current, image }, assign.get(id) || []);
+    },
+
     // Removes an idea and returns everything needed to put it back (see restoreIdea).
     deleteIdea(id) {
       const index = ideas.findIndex((d) => d.id === id);

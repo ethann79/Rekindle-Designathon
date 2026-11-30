@@ -137,6 +137,12 @@ body { --reader-width: clamp(316px, 28vw, 448px); }
 #reader .panel-head { padding-bottom: 19px; border-bottom: 1px solid var(--line); font-size: 13px; }
 #reader .dismiss { flex: none; }
 #reader .image-preview { position: relative; margin-top: 20px; aspect-ratio: 1.39; border-radius: 12px; }
+.add-photo { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; padding: 12px; border: 1px dashed #ccc6bc; border-radius: 12px; background: var(--paper); color: var(--ink); font-size: 14px; cursor: pointer; }
+.add-photo:hover { border-color: var(--muted); }
+.add-photo:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.add-photo[aria-busy="true"] { cursor: progress; }
+.add-photo img { width: 16px; height: 16px; }
+.add-photo input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .place-label { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 20px); padding: 5px 11px 5px 8px; border-radius: 20px; background: rgb(255 255 255 / 92%); box-shadow: var(--shadow); font-size: 12px; white-space: nowrap; overflow: hidden; }
 .place-label img { width: 14px; height: 14px; flex: none; }
 .thumb.writing { background-image: url(assets/icons/note.svg); background-position: center; background-size: 16px; }

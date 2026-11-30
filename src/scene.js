@@ -282,9 +282,10 @@ export class AnimusScene {
     if (sameIds) {
       ideas.forEach((idea, i) => {
         const previous = this.insights[i];
-        if (!hasPhoto(idea) && (idea.body || idea.title) !== (previous.body || previous.title)) {
+        const photoAdded = idea.image !== previous.image;
+        if (photoAdded || (!hasPhoto(idea) && (idea.body || idea.title) !== (previous.body || previous.title))) {
           const texture = this.cards[i].material.map;
-          texture.image = nodeArt(idea);
+          texture.image = nodeArt(idea, () => { texture.needsUpdate = true; });
           texture.needsUpdate = true;
         }
       });
