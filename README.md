@@ -67,14 +67,3 @@ src/theme.js      dark / light switch, scene colours and Particles settings
 ## Changing the sample data
 
 The sample ideas in `src/data.js` load the first time someone opens the app (and after a reset); after that, the browser's saved copy is used. Each sample idea needs an `id`, `type`, `title`, `place`, `date` (`YYYY-MM-DD`), `feeling` and `tags` (an array of tag names, can be empty). `body` and `lang` are optional. Starting tags and their colours are in `TAGS`, and places are in `PLACES`. To see edits to the sample data, click **Reset to the sample ideas**.
-
-## Next steps for whoever picks this up
-
-- [ ] **Edit an idea** after adding it (title, text, place, date, image).
-- [ ] **Voice notes**: record or upload audio and play it in the panel (voice notes are a placeholder card for now).
-- [ ] **Accounts / sync**: ideas only live in one browser. A backend (or export/import as a file) would let artists move between devices; localStorage also fills up after a lot of images.
-- [ ] **Time search**: reform by date range ("everything from last winter").
-- [ ] **Rename / recolour / merge tags** from the tag list.
-- [ ] **Resurfacing**: an "On this spot" or "One year ago" card that reforms around an old idea.
-- [ ] **Look and feel**: final palette and type, and maybe a subtle background (contour lines, grain).
-- [ ] If the project grows, move to Vite (`npm create vite@latest`, `npm i three`) and delete the import map. Imports already use the bare `three` name.
